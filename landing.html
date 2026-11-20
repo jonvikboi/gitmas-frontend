@@ -1,25 +1,327 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0a100f"><title>Gitmas | Network observability</title><style>
-:root{color-scheme:dark;--bg:#0b100f;--line:#34403a;--lime:#ccf877;--muted:#a7b3ab}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:#f3f6ed;font:16px/1.5 Arial,Helvetica,sans-serif}a{color:inherit;text-decoration:none}button,input{font:inherit}button,a,input{touch-action:manipulation}button{cursor:pointer}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid white;outline-offset:4px}header,main,footer{max-width:1560px;margin:auto;padding-inline:5vw}header{height:80px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:11px;font-size:25px;font-weight:700;letter-spacing:-1.5px}.mark{display:inline-block;width:28px;height:29px;background:repeating-linear-gradient(120deg,transparent 0 3px,var(--lime) 3px 8px);clip-path:polygon(23% 0,100% 0,100% 62%,72% 100%,0 100%,0 35%)}nav{display:flex;gap:30px;align-items:center;font-size:14px}.outline,.cta,button{border:1px solid var(--line);border-radius:6px;padding:10px 18px;background:transparent;color:inherit}.cta{background:var(--lime);border-color:var(--lime);color:#182011;font-weight:700;display:inline-block}.hero{display:grid;grid-template-columns: .86fr 1.14fr;align-items:center;gap:4%;padding:clamp(46px,6vw,96px) 0}.kicker,.mono,.tag,footer{font:12px/1.5 Consolas,monospace;letter-spacing:.08em}.kicker{color:var(--lime);text-transform:uppercase;display:flex;gap:10px;align-items:center}.kicker:before{content:"";width:28px;height:2px;background:var(--lime)}h1{font-size:clamp(55px,6.3vw,103px);letter-spacing:-.075em;line-height:.98;margin:25px 0}h1 span{color:var(--lime)}p{color:var(--muted);max-width:43ch}.hero p{font-size:18px}.actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:28px}.actions button{border:0;padding:10px 0}.screen{background:radial-gradient(ellipse at 55% 50%,#17261d,#0d1411 75%);border:1px solid #3d4a40;border-radius:12px;overflow:hidden;box-shadow:0 22px 70px #0004}.bar,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 19px}.bar{border-bottom:1px solid var(--line)}.tag{color:var(--lime);font-size:12px}.stage{position:relative;aspect-ratio:1.55}.stage canvas{width:100%;height:100%;display:block}.controls{border-top:1px solid var(--line);background:#101612}.controls button{padding:5px 10px;min-width:76px}.controls input{min-width:30px;width:45%;accent-color:var(--lime)}.readout{padding:8px 19px;color:var(--muted);font:13px Consolas,monospace}.section{border-top:1px solid var(--line);padding:44px 0}.section h2{margin:0;font-size:clamp(30px,3vw,45px);letter-spacing:-.05em}.details{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin:24px 0}.details article{border-top:1px solid var(--line);padding-top:18px}.details b{font-size:18px}.details p{margin:8px 0}.icon{color:var(--lime);margin-right:10px;font-family:monospace}footer{border-top:1px solid var(--line);padding-block:20px;color:var(--muted)}@media(max-width:850px){.hero{grid-template-columns:1fr;gap:32px}.details{grid-template-columns:1fr;gap:12px}nav a:first-child{display:none}header{height:64px}.stage{aspect-ratio:1.55}.hero p{max-width:50ch}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style></head><body><header><a href="#" class="brand"><i class="mark"></i>Gitmas</a><nav><a href="#signals">How it works</a><a class="outline workspace" href="/login">Sign in</a></nav></header><main><section class="hero"><div><div class="kicker">Network observability</div><h1>See where<br>latency <span>starts.</span></h1><p>Follow a request through your network. Replay a slowdown and see which services felt it first.</p><div class="actions"><a class="cta workspace" href="/login">Open workspace</a><button id="demo">▷ &nbsp; Replay incident</button></div></div><section class="screen" aria-label="Interactive sample incident"><div class="bar"><strong>Network topology</strong><span class="tag">SAMPLE REPLAY</span></div><div class="stage"><canvas id="map" aria-label="Isometric map connecting the collector, gateway and two apps">Collector to gateway to apps A and B</canvas></div><div class="readout" id="status"></div><div class="controls"><button id="toggle">Play</button><input aria-label="Incident replay time in seconds" type="range" min="0" max="60" value="0" id="time"><span class="mono" id="clock"></span></div></section></section><section class="section" id="signals"><h2>Inside the incident</h2><div class="details"><article><b><span class="icon">⌁</span>Capture the signal</b><p>A collector measures connection time and sends health reports at regular intervals.</p></article><article><b><span class="icon">⑂</span>Trace the impact</b><p>A slower gateway can delay both downstream apps. Scrub the replay to compare their timing.</p></article><article><b><span class="icon">▤</span>Inspect the evidence</b><p>Open an incident in the workspace to see its expected range, source reports and recovery time.</p></article></div></section></main><footer>Gitmas / Network observability</footer><script>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f7f3">
+<meta name="description" content="Investigate network slowdowns with Gitmas. Explore the topology, compare latency readings and replay a sample incident.">
+<title>Gitmas | Network observability</title>
+<link rel="preload" href="landing-fonts/eb-garamond.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face {
+  font-family:"EB Garamond";
+  src:url("landing-fonts/eb-garamond.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400 800;
+  font-display:swap;
+}
+@font-face {
+  font-family:"EB Garamond";
+  src:url("landing-fonts/eb-garamond-italic.woff2") format("woff2");
+  font-style:italic;
+  font-weight:400 800;
+  font-display:swap;
+}
+:root {
+  --paper:#f8f7f3; --ink:#17202e; --muted:#505b69; --border:#dcdedc;
+  --navy:#121b2a; --panel:#182334; --panel-border:#344257;
+  --blue:#b0c9ff; --amber:#ffbd80;
+  --serif:'EB Garamond',Garamond,Georgia,serif;
+  font:18px/1.5 var(--serif);
+  color:var(--ink); background:var(--paper);
+}
+* {box-sizing:border-box}
+body,h1,h2,h3,p,dl {margin:0}
+a {color:inherit;text-decoration:none}
+button,select {font:inherit}
+button,select {cursor:pointer}
+:focus-visible {outline:2px solid #597deb;outline-offset:4px}
+.shell {width:min(100% - 88px, 1320px);margin:auto}
+header,nav,.brand,.actions,.frame-head,.inspect,footer {display:flex;align-items:center}
+header {height:76px;border-bottom:1px solid var(--border);justify-content:space-between}
+.brand {gap:11px;font-size:27px;font-weight:650;letter-spacing:-.06em}
+.mark {
+  width:27px;height:27px;border-radius:6px;background:#263c70;
+  display:grid;grid-template-columns:repeat(3,3px);justify-content:center;align-items:center;gap:2px
+}
+.mark i {height:9px;background:#e2ebff;transform:skew(-14deg);border-radius:1px}
+.mark i:nth-child(2) {height:15px}
+.mark i:last-child {height:12px}
+nav {gap:28px;font-size:17px;color:#475263}
+nav a:hover,footer a:hover {text-decoration:underline;text-underline-offset:4px}
+.signin {padding:7px 15px;border:1px solid #c8ccd1;border-radius:6px;color:var(--ink);font-weight:600}
+.signin:hover {background:#edeeef}
+.hero {display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr);align-items:center;gap:clamp(30px,5vw,83px);padding:clamp(42px,4.8vw,74px) 0 48px}
+.eyebrow {font-size:17px;font-weight:600;color:#465a83}
+h1,h2 {font-family:var(--serif);font-weight:400;letter-spacing:-.045em}
+h1 {font-size:clamp(57px,7vw,108px);line-height:.96;margin:22px 0 25px}
+h1 em {color:#355381;font-weight:400}
+.intro > p:not(.eyebrow) {font-size:clamp(18px,1.5vw,22px);line-height:1.55;color:var(--muted);max-width:41ch}
+.actions {gap:10px;flex-wrap:wrap;margin-top:27px}
+.primary,.secondary {border:1px solid #bbc3d1;border-radius:6px;padding:10px 15px;font-size:17px;font-weight:600}
+.primary {background:#2b4379;border-color:#2b4379;color:white}
+.primary:hover {background:#385693}
+.secondary {background:transparent;color:#24344e}
+.secondary:hover {background:#e9edf5}
+.instrument {min-width:0;overflow:hidden;background:var(--navy);color:#ecf1fa;border:1px solid #374358;border-radius:12px;box-shadow:0 18px 35px #131f3220;scroll-margin:14px;color-scheme:dark}
+.frame-head,.inspect {justify-content:space-between;padding:13px 17px;gap:12px}
+.frame-head {border-bottom:1px solid var(--panel-border);background:var(--panel)}
+.frame-head strong,.plot h3 {font-size:17px;font-weight:650}
+.frame-head span,.inspect .hint {font-size:15px;color:#b1bed2}
+.mapbox {background:radial-gradient(ellipse at 50% 65%,#243755,#111b2b 75%)}
+.mapbox canvas {width:100%;height:auto;max-height:370px;aspect-ratio:720/455;display:block;cursor:grab;touch-action:pan-y}
+.mapbox canvas:active {cursor:grabbing}
+.mapbox canvas:focus-visible {outline-offset:-4px}
+.inspect {flex-wrap:wrap;color:#dbe3f2;font-size:15px}
+.inspect label {display:flex;align-items:center;gap:8px}
+.inspect select {color:#eef3fc;background:#223149;border:1px solid #475b79;border-radius:5px;padding:4px 8px;font-size:15px}
+.inspect select:hover {background:#2a3c59}
+.time,.readout,.axis {font-variant-numeric:lining-nums tabular-nums}
+.time,.readout {font-size:15px}
+.time {white-space:nowrap}
+.report {padding:26px clamp(17px,3.2vw,45px) 31px;background:#fff;border:1px solid var(--border);border-radius:10px}
+.report-head {display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;padding-bottom:19px}
+.report h2,.workspace h2 {font-size:clamp(35px,4vw,55px);line-height:1.04}
+.report-head p {color:var(--muted);font-size:17px}
+.notes {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);gap:clamp(18px,4vw,57px);align-items:start}
+.events {display:grid;gap:3px}
+.chapter {
+  position:relative;display:grid;grid-template-columns:52px 10px minmax(0,1fr);align-items:baseline;
+  gap:10px;text-align:left;color:inherit;background:transparent;border:1px solid transparent;border-top-color:#e3e7ed;
+  border-radius:5px;width:100%;padding:10px 11px
+}
+.chapter:hover {background:#f5f7fa}
+.chapter[aria-pressed=true] {border-color:#c9d7f0;background:#edf3ff}
+.chapter b {display:block;font-size:17px;font-weight:650}
+.chapter small {display:block;font-size:15px;color:#536275;margin-top:2px}
+.chapter .time {color:#506483}
+.event-dot {width:7px;height:7px;border:1px solid #9a4c27;background:#c77242;border-radius:50%;align-self:start;margin-top:8px}
+.chapter:last-child .event-dot {background:#458767;border-color:#2e664b}
+.plot {min-width:0;border:1px solid #2c3c52;background:var(--navy);color:#edf2fd;border-radius:8px;padding:14px 16px 12px}
+.plot-head,.chart-foot,.axis-x {display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.plot-head .readout {color:var(--blue)}
+.plot-head .readout[data-elevated=true] {color:var(--amber)}
+.chart {display:grid;grid-template-columns:42px minmax(0,1fr);gap:0 6px;margin:11px 0 9px}
+.axis-y {display:flex;flex-direction:column;justify-content:space-between;text-align:right;padding:2px 0 5px}
+.axis {font-size:14px;color:#acbad2}
+.chart svg {display:block;width:100%;height:67px;overflow:visible}
+.axis-x {grid-column:2;margin-top:4px}
+.chart-foot {border-top:1px solid var(--panel-border);padding-top:9px;color:#bfcbdf;font-size:15px}
+.workspace {display:grid;grid-template-columns:.85fr 1.15fr;gap:8%;padding:clamp(42px,6vw,87px) 0}
+.workspace p {color:var(--muted);margin-top:10px;max-width:34ch}
+.workspace dl>div {display:grid;grid-template-columns:100px 1fr;gap:20px;padding:14px 0;border-top:1px solid var(--border)}
+.workspace dt {font-weight:650}
+.workspace dd {margin:0;color:var(--muted);font-size:15px}
+footer {justify-content:space-between;border-top:1px solid var(--border);padding:21px 0;color:var(--muted);font-size:17px}
+@media(max-width:940px) {
+  .shell {width:min(100% - 48px, 760px)}
+  .hero,.workspace {grid-template-columns:1fr;gap:30px}
+  .hero {padding-top:45px}
+  .intro {max-width:650px}
+  h1 {font-size:clamp(56px,10vw,91px)}
+  .notes {gap:20px}
+}
+@media(max-width:620px) {
+  .shell {width:calc(100% - 32px)}
+  header {height:62px}
+  nav {gap:14px}
+  nav a[href="#workspace"] {display:none}
+  .hero {padding:34px 0 30px}
+  h1 {font-size:clamp(52px,11vw,70px);margin:17px 0}
+  .inspect,.frame-head {padding:9px 11px;gap:7px}
+  .inspect .hint {display:none}
+  .notes {grid-template-columns:1fr;gap:16px}
+  .workspace dl>div {grid-template-columns:80px 1fr;gap:12px}
+}
+</style>
+</head>
+<body><div class="shell">
+<header>
+  <a class="brand" href="#"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Gitmas</a>
+  <nav aria-label="Main navigation"><a href="#network">Product demo</a><a href="#workspace">Workspace</a><a href="/login" class="signin">Sign in</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div class="intro">
+      <p class="eyebrow">Network observability</p>
+      <h1>Find the fault.<br><em>See the impact.</em></h1>
+      <p>See which service slowed down, when the impact spread, and when your network recovered.</p>
+      <div class="actions">
+        <a class="primary" href="/login">Open workspace</a>
+        <button id="replay" class="secondary">Play demo</button>
+      </div>
+    </div>
+    <section id="network" class="instrument" aria-label="Interactive network demo">
+      <div class="frame-head"><strong>Network topology</strong><span>Sample data</span></div>
+      <div class="mapbox"><canvas id="map" tabindex="0" width="720" height="455" aria-label="Four devices on a circuit board. Drag horizontally or use the left and right arrow keys to rotate. Select a device to inspect its reading."></canvas></div>
+      <div class="inspect">
+        <label>Inspect <select id="device" aria-label="Inspect device"></select></label>
+        <output id="reading" class="readout"></output><span class="hint">Drag to rotate</span>
+      </div>
+    </section>
+  </section>
+  <section id="story" class="report" aria-labelledby="incident-heading">
+    <div class="report-head"><h2 id="incident-heading">Incident timeline</h2><p>Choose an event to see its readings.</p></div>
+    <div class="notes">
+      <div class="events">
+        <button class="chapter" data-time="18"><span class="time">00:18</span><span class="event-dot"></span><span><b>Gateway latency spikes</b><small>12 ms to 116 ms</small></span></button>
+        <button class="chapter" data-time="24"><span class="time">00:24</span><span class="event-dot"></span><span><b>Both downstream apps slow down</b><small>App A at 148 ms · App B at 137 ms</small></span></button>
+        <button class="chapter" data-time="48"><span class="time">00:48</span><span class="event-dot"></span><span><b>Both apps return to baseline</b><small>App A at 19 ms · App B at 16 ms</small></span></button>
+      </div>
+      <div class="plot">
+        <div class="plot-head"><h3>Gateway latency</h3><span id="gateway-latency" class="readout">12 ms</span></div>
+        <div class="chart">
+          <div class="axis axis-y" aria-hidden="true"><span>116 ms</span><span>12 ms</span></div>
+          <svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Gateway latency rises from 12 to 116 milliseconds at 18 seconds and recovers at 43 seconds.">
+            <path d="M0 8H300 M0 29H300 M0 50H300" fill="none" stroke="#455570" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+            <path d="M90 50V8H215V50Z" fill="#ffb777" opacity=".13"/>
+            <path d="M0 50H90 M215 50H300" fill="none" stroke="#9cbeff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            <path d="M90 50V8H215V50" fill="none" stroke="#ffbd80" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            <line id="plotCursor" x1="0" x2="0" y1="1" y2="57" stroke="#eff4ff" stroke-width="1" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="axis axis-x" aria-hidden="true"><span>00:00</span><span>00:30</span><span>01:00</span></div>
+        </div>
+        <div class="chart-foot"><span id="status"></span></div>
+      </div>
+    </div>
+  </section>
+  <section class="workspace" id="workspace">
+    <div><h2>Inside the workspace</h2><p>Review the readings and reports from your own collectors.</p></div>
+    <dl>
+      <div><dt>Systems</dt><dd>See the latest measurements and when each collector last checked in.</dd></div>
+      <div><dt>Incidents</dt><dd>See when a fault began, which services it affected, and when they recovered.</dd></div>
+      <div><dt>Data sharing</dt><dd>Review what a collector sent and match it to the delivery receipt.</dd></div>
+    </dl>
+  </section>
+</main>
+<footer><span>Gitmas</span><a href="/login">Sign in</a></footer>
+</div>
+<script>
 'use strict';
-const canvas=document.querySelector('#map'), ctx=canvas.getContext('2d');
-const slider=document.querySelector('#time'),clock=document.querySelector('#clock'),statusLine=document.querySelector('#status'),toggle=document.querySelector('#toggle');
-const nodes=[[-3.3,1.1,'Collector',0.70],[0,0,'Gateway',1.05],[2.6,-2.5,'App A',0.67],[3,1.9,'App B',0.67]];
-const routes=[[[ -3.3,1.1],[-1.9,1.1],[-1.9,0],[0,0]],[[0,0],[0,-2.5],[2.6,-2.5]],[[0,0],[1.7,0],[1.7,1.9],[3,1.9]]];
-let running=false,elapsed=0,last=0;
-function project(x,y,z=0){return [327+(x-y)*46,209+(x+y)*22-z*38]}
-function shape(points,fill,stroke,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}}
-function block(x,y,r,b,h,top,front,side,edge){const plane=z=>[[-r,-r],[r,-r],[r,r],[-r,r]].map(([a,c])=>project(x+a,y+c,z));const lo=plane(b),hi=plane(b+h);shape([lo[1],lo[2],hi[2],hi[1]],side,edge);shape([lo[2],lo[3],hi[3],hi[2]],front,edge);shape(hi,top,edge)}
-function render(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}ctx.setTransform(canvas.width/650,0,0,canvas.height/420,0,0);ctx.clearRect(0,0,650,420);
-for(let i=-14;i<=14;i++){shape([project(i,-16),project(i,16)],null,'#253529',.65);shape([project(-16,i),project(16,i)],null,'#253529',.65)}
-const t=Math.floor(elapsed),bad=t>=18&&t<43,slow=t>=24&&t<48;
-routes.forEach((route,i)=>{const color=(i?slow:bad)?'#ffb665':'#c8f87a';const points=route.map(([x,y])=>project(x,y,.14));ctx.shadowColor=color;ctx.shadowBlur=7;shape(points,null,color,2);ctx.shadowBlur=0;const pos=(elapsed*.6+i*.7)%(points.length-1),k=Math.floor(pos),f=pos-k;ctx.fillStyle='#f1ffd4';ctx.beginPath();ctx.arc(points[k][0]*(1-f)+points[k+1][0]*f,points[k][1]*(1-f)+points[k+1][1]*f,3,0,Math.PI*2);ctx.fill()});
-nodes.forEach(([x,y,name,r],i)=>{const accent=(i===1?bad:i>1&&slow)?'#ffb665':'#c6f67e';const layers=i===1?4:2;block(x,y,r+.17,0,.13,'#253329','#1b251f','#111914','#4e6552');for(let j=0;j<layers;j++){const z=.2+j*.33;block(x,y,r,z,.26,'#465848','#2a392f','#1b2920','#6b7c68');for(let k=0;k<4;k++){shape([project(x-r+.19+k*.14,y+r,z+.14),project(x-r+.24+k*.14,y+r,z+.14)],null,accent,2)}}
-const lid=.2+(layers-1)*.33+.26;block(x,y,r*.57,lid,.09,'#263b2d','#1c3023','#14271b',accent);const [cx,cy]=project(x,y,lid+.12);ctx.fillStyle=accent;ctx.textAlign='center';ctx.font='bold 17px monospace';ctx.fillText(['≋','⑂','A','B'][i],cx,cy+5);
-const [lx,ly]=project(x,y,lid+1);const label=name+'  '+[4,bad?116:12,slow?148:19,slow?137:16][i]+' ms';ctx.font='14px monospace';const width=ctx.measureText(label).width+17;ctx.fillStyle='#101a14';ctx.fillRect(lx-width/2,ly-14,width,23);ctx.strokeStyle='#50624f';ctx.strokeRect(lx-width/2,ly-14,width,23);ctx.fillStyle='#e4ebde';ctx.fillText(label,lx,ly+2)});
-slider.value=t;clock.textContent='0:'+String(t%60).padStart(2,'0')+' / 1:00';if(t===60)clock.textContent='1:00 / 1:00';statusLine.textContent=bad?(slow?'Gateway elevated · Both apps delayed':'Gateway elevated · Apps at baseline'):slow?'Gateway recovered · Apps recovering':t>=48?'Recovered · All services at baseline':'Baseline · All services healthy'}
-function frame(now){if(!running)return;elapsed=Math.min(60,elapsed+(now-last)/1000);last=now;render();if(elapsed>=60){running=false;toggle.textContent='Replay'}else requestAnimationFrame(frame)}
-function play(){if(running)return;if(elapsed>=60)elapsed=0;running=true;toggle.textContent='Pause';last=performance.now();requestAnimationFrame(frame)}
-toggle.onclick=()=>{if(running){running=false;toggle.textContent='Play'}else play()};slider.oninput=()=>{elapsed=Number(slider.value);render()};document.querySelector('#demo').onclick=()=>{elapsed=15;play();render();toggle.focus({preventScroll:true});document.querySelector('.screen').scrollIntoView({block:'nearest'})};new ResizeObserver(render).observe(canvas);render();
+const byId=id=>document.getElementById(id);
+const canvas=byId('map'),ctx=canvas.getContext('2d'),device=byId('device');
+const units=[
+ {name:'Collector',x:-3.7,y:1.15,r:.60,layers:2,base:4,peak:4},
+ {name:'Gateway',x:0,y:0,r:.95,layers:4,base:12,peak:116},
+ {name:'App A',x:2.9,y:-2,r:.58,layers:2,base:19,peak:148},
+ {name:'App B',x:3.15,y:2.1,r:.58,layers:2,base:16,peak:137}
+];
+const paths=[[[-3.7,1.15],[-2.05,1.15],[-1.45,.55],[-1.45,0],[0,0]],[[0,0],[0,-1.45],[.55,-2],[2.9,-2]],[[0,0],[1.7,0],[2.1,.4],[2.1,1.65],[2.55,2.1],[3.15,2.1]]];
+const normalPath='#a6c8ff',slowPath='#ffbd80',reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let angle=.57,selected=1,seconds=0,playing=false,previous=null,animation=0,drag=null,hits=[];
+units.forEach((u,i)=>device.add(new Option(u.name,i)));device.value=selected;
+function proj(x,y,z=0){const c=Math.cos(angle),s=Math.sin(angle);return [364+63*(x*c-y*s),236+29*(x*s+y*c)-46*z]}
+function stroke(points,color,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+function face(points,color,edge){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.lineWidth=.8;ctx.strokeStyle=edge;ctx.stroke()}}
+function slab(x,y,r,z,h,shade,edge){const bevel=r*.15,outline=[[-r+bevel,-r],[r-bevel,-r],[r,-r+bevel],[r,r-bevel],[r-bevel,r],[-r+bevel,r],[-r,r-bevel],[-r,-r+bevel]];
+ const top=outline.map(([a,b])=>proj(x+a,y+b,z+h)),low=outline.map(([a,b])=>proj(x+a,y+b,z));
+ for(let i=0;i<8;i++){const j=(i+1)%8;if(top[j][0]<top[i][0])face([low[i],low[j],top[j],top[i]],shade[i%4+1],edge)}
+ face(top,shade[0],edge)}
+// Finishes list the lid followed by the four bevel tones.
+const finishes = {
+  collector: ['#bad1ee','#768fae','#5f7799','#4d6383','#93aacc'],
+  gateway:   ['#9abafa','#637db1','#4a64a1','#384d80','#7d9bd7'],
+  app:       ['#c9c6e3','#8b86ae','#6d6c96','#545578','#a19dc4']
+};
+const graphite = ['#303e55','#233147','#1c273e','#172033','#435474'];
+const mounts = ['#687b80','#46575e','#35464e','#2a3941','#819398'];
+function delayed(i){return i===1?seconds>=18&&seconds<43:i>1&&seconds>=24&&seconds<48}
+function latency(i){return delayed(i)?units[i].peak:units[i].base}
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
+ ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/720,canvas.height/455);ctx.setTransform(scale,0,0,scale,(canvas.width-720*scale)/2,(canvas.height-455*scale)/2);
+ const grid='#3b4a66';
+ for(let x=24;x<720;x+=32)for(let y=18;y<455;y+=32){ctx.fillStyle=grid;ctx.fillRect(x,y,1.5,1.5)}
+ ctx.lineJoin='round';hits=[];
+ // Fine etched traces on a floating circuit board.
+ const board=[[-4.8,-3.25],[3.85,-3.25],[4.45,-2.65],[4.45,3.15],[-4.3,3.15],[-4.8,2.65]];
+ const underside=board.map(([x,y])=>proj(x,y,-.23));ctx.shadowColor='#020d0bbb';ctx.shadowBlur=19;ctx.shadowOffsetY=14;face(underside,'#111e24');ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ face(board.map(([x,y])=>proj(x,y,-.12)),'#23333d','#4c5d7a');face(board.map(([x,y])=>proj(x,y,0)),'#30425d','#697b98');
+ for(let i=0;i<17;i++){const x=-4.1+i*.44;const y=-2.86+(i%4)*.13;stroke([[x,y],[x,y+.38],[x+.19,y+.57],[x+.19,y+.93]].map(([a,b])=>proj(a,b,.01)),'#50627d',.95)}
+ for(let i=0;i<4;i++){const dy=i*.10;stroke([[-4.1,1.97+dy],[-2.6,1.97+dy],[-1.96,2.61+dy],[1.1,2.61+dy],[1.55,2.16+dy]].map(([x,y])=>proj(x,y,.02)),'#546987',1)}
+ for(const [x,y] of [[-4.45,-2.88],[3.72,-2.88],[-4.15,2.84],[4.1,2.82]]){const [a,b]=proj(x,y,.01);ctx.beginPath();ctx.ellipse(a,b,5,2.8,0,0,Math.PI*2);ctx.fillStyle='#b3bdd0';ctx.fill();stroke([[a-2,b],[a+2,b]],'#687593',1.3)}
+ paths.forEach((path,i)=>{const color=delayed(i===0?1:i+1)?slowPath:normalPath;const p=path.map(([x,y])=>proj(x,y,.07));stroke(p,'#1c293e',7);stroke(p,color,2.8);const phase=(seconds*.7+i*.6)%(p.length-1),k=Math.floor(phase),t=phase-k;const X=p[k][0]*(1-t)+p[k+1][0]*t,Y=p[k][1]*(1-t)+p[k+1][1]*t;ctx.fillStyle=color;ctx.beginPath();ctx.arc(X,Y,4.4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.stroke()});
+ const order=units.map((u,i)=>i).sort((a,b)=>proj(units[a].x,units[a].y)[1]-proj(units[b].x,units[b].y)[1]);
+ for(const i of order){const {x,y,r,layers}=units[i],color=delayed(i)?slowPath:normalPath;
+ const alloy=i===0?finishes.collector:i===1?finishes.gateway:finishes.app;
+ slab(x,y,r+.18,.04,.11,mounts,'#839497');for(let k=0;k<layers;k++){const z=.17+k*.28;slab(x,y,r,z,.20,alloy,'#485e67');slab(x,y,r*.9,z+.2,.075,graphite,'#32434b')}
+ const z=.17+layers*.28;slab(x,y,r*.77,z,.1,alloy,'#dae7e3');
+ for(let k=-3;k<=3;k++){const off=k*r*.165;stroke([proj(x-r*.52,y+off,z+.11),proj(x+r*.52,y+off,z+.11)],'#526775',1.6)}
+ slab(x,y,r*.31,z+.11,.055,graphite,color);
+ const [cx,cy]=proj(x,y,z+.18);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(cx,cy,3.3,1.7,0,0,Math.PI*2);ctx.fill();hits.push({i,x:cx,y:cy+12,w:r*82,h:r*49+15})}
+ // Labels are laid out after geometry so the selected reading stays legible.
+ const boxes=[];for(const i of [selected,...order.filter(n=>n!==selected)]){const u=units[i],focus=i===selected,label=u.name+(focus?'  '+latency(i)+' ms':'');ctx.font=(focus?'600 ':'')+'19px "EB Garamond", Georgia, serif';const width=ctx.measureText(label).width+20,[px,py]=proj(u.x,u.y,.55+u.layers*.28);const left=Math.max(4,Math.min(716-width,px-width/2));let top=py-48;while(boxes.some(b=>left<b.x+b.w+3&&left+width>b.x-3&&top<b.y+29&&top+26>b.y))top-=29;boxes.push({x:left,y:top,w:width});stroke([[px,py-2],[px,top+25]],'#7185a6',.8);ctx.beginPath();ctx.roundRect(left,top,width,25,5);ctx.fillStyle=delayed(i)?'#ffe0bf':focus?'#c9dbff':'#1c2b43';ctx.fill();ctx.strokeStyle=delayed(i)?slowPath:focus?normalPath:'#5b6e8d';ctx.stroke();ctx.fillStyle=focus||delayed(i)?'#1e2b42':'#edf2fd';ctx.textAlign='left';ctx.fillText(label,left+10,top+17);hits.push({i,x:left+width/2,y:top+12,w:width/2,h:13})}}
+const timelineEvents = document.querySelectorAll('.chapter');
+const demoButton = byId('replay');
+const gatewayReading = byId('gateway-latency');
+const plotCursor = byId('plotCursor');
+const replayDuration = 60;
+const playbackRate = 2;
+
+function sync() {
+  const t = Math.floor(seconds);
+  byId('reading').textContent = units[selected].name + ' · ' + latency(selected) + ' ms';
+  gatewayReading.textContent = latency(1) + ' ms';
+  gatewayReading.dataset.elevated = delayed(1);
+  plotCursor.setAttribute('x1', t * 5);
+  plotCursor.setAttribute('x2', t * 5);
+  byId('status').textContent = t < 18 ? 'All services healthy' :
+    t < 24 ? 'Gateway latency elevated' :
+    t < 43 ? 'Both downstream apps delayed' :
+    t < 48 ? 'Downstream apps recovering' : 'All services recovered';
+  device.setAttribute('aria-description', units[selected].name + ' latency ' + latency(selected) + ' milliseconds');
+  timelineEvents.forEach((button, i) => {
+    button.setAttribute('aria-pressed', t >= Number(button.dataset.time) && t < [24, 48, replayDuration][i]);
+  });
+  draw();
+}
+
+function tick(now) {
+  const lastSecond = Math.floor(seconds);
+  if (previous !== null) {
+    const elapsed = Math.max(0, now - previous) * playbackRate / 1000;
+    seconds = (seconds + elapsed) % replayDuration;
+  }
+  previous = now;
+  if (lastSecond !== Math.floor(seconds)) sync();
+  else draw();
+  animation = requestAnimationFrame(tick);
+}
+
+function playback(on) {
+  cancelAnimationFrame(animation);
+  playing = on;
+  previous = null;
+  demoButton.textContent = playing ? 'Pause demo' : seconds > 0 ? 'Resume demo' : 'Play demo';
+  if (playing) animation = requestAnimationFrame(tick);
+  sync();
+}
+
+function inspect(i) {
+  selected = i;
+  device.value = i;
+  sync();
+}
+
+device.onchange = () => inspect(Number(device.value));
+demoButton.onclick = () => playback(!playing);
+document.addEventListener('visibilitychange', () => { previous = null; });
+reduced.addEventListener('change', event => {
+  if (event.matches) playback(false);
+});
+timelineEvents.forEach((button, i) => {
+  button.onclick = () => {
+    seconds = Number(button.dataset.time);
+    playback(false);
+    inspect(i === 1 ? 2 : 1);
+    canvas.scrollIntoView({block:'nearest', behavior:reduced.matches ? 'instant' : 'smooth'});
+  };
+});
+canvas.onpointerdown=e=>{drag={x:e.clientX,a:angle,moved:false};canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>3)drag.moved=true;if(drag.moved){angle=drag.a+dx*.009;draw()}};
+canvas.onpointerup=e=>{if(drag&&!drag.moved){const box=canvas.getBoundingClientRect(),scale=Math.min(box.width/720,box.height/455),x=(e.clientX-box.left-(box.width-720*scale)/2)/scale,y=(e.clientY-box.top-(box.height-455*scale)/2)/scale;const hit=hits.slice().reverse().find(h=>Math.abs(x-h.x)<=h.w&&Math.abs(y-h.y)<=h.h);if(hit)inspect(hit.i)}drag=null};canvas.onpointercancel=()=>drag=null;
+canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();angle=e.key==='Home'?.57:angle+(e.key==='ArrowLeft'?-.12:.12);draw()}};new ResizeObserver(draw).observe(canvas);
+Promise.all([
+  document.fonts.load('19px "EB Garamond"'),
+  document.fonts.load('600 19px "EB Garamond"')
+]).then(draw, draw);
+playback(!reduced.matches);
 </script></body></html>

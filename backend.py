@@ -14,6 +14,7 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -24,6 +25,7 @@ from app_monitor import target_address
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(company_auth.router)
+app.mount("/landing-fonts", StaticFiles(directory=Path(__file__).with_name("landing-fonts")), name="landing-fonts")
 basic = HTTPBasic(auto_error=False)
 accounts = {
     "operator": ("demo", "OPERATOR_PASSWORD"),
