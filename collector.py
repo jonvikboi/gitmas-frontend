@@ -13,26 +13,29 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from time import monotonic, perf_counter
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import psutil
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 from contract import Envelope
+from app_monitor import probe, target_address
 
 
 def database():
     return sqlite3.connect("/state/outbox.db")
 
 
-def produce(db, source, values):
-    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+def produce(db, source, values, *, event_at=None, event_key=None):
+    now = (event_at or datetime.now(timezone.utc)).isoformat().replace("+00:00", "Z")
     source_id = hmac.new(
         os.environ["SOURCE_KEY"].encode(), source.encode(), "sha256"
     ).hexdigest()[:32]
-    payload_id = str(uuid4())
+    payload_id = str(uuid5(NAMESPACE_URL, f"gitmas:{source_id}:{event_key}")) if event_key else str(uuid4())
     body = json.dumps({
         "schema_version": 1,
         "payload_id": payload_id,
@@ -45,7 +48,9 @@ def produce(db, source, values):
     Envelope.model_validate_json(body)
     digest = hashlib.sha256(body).hexdigest()
     with db:
-        db.execute("INSERT INTO outbox VALUES (?, ?, ?, 'pending')", (payload_id, body, digest))
+        db.execute("INSERT INTO outbox VALUES (?, ?, ?, 'pending') ON CONFLICT(id) DO NOTHING",
+                   (payload_id, body, digest))
+    return payload_id
 
 
 def deliver(stop):
@@ -95,6 +100,11 @@ def replay(stop):
                 1 for offset in fixture["failed_login_offsets"].get(variant, [])
                 if index * 2 - 30 < offset <= index * 2
             )
+            if variant == "primary":
+                if index == 16:
+                    values["rtt_ms"] = 150
+                for source, offset in (("fixture-orders", 8), ("fixture-inventory", 12)):
+                    produce(db, source, {"rtt_ms": values["rtt_ms"] + offset})
             produce(db, fixture["source"], values)
             stop.wait(2)
 
@@ -130,7 +140,31 @@ def live(stop):
                     values["service_up"] = int(response.status == 200)
             except (URLError, OSError):
                 values["service_up"] = 0
+            monitor = Request("https://proxy/api/collector/monitor", headers={
+                "Authorization": "Bearer " + os.environ["COLLECTOR_TOKEN"],
+            })
+            try:
+                with urlopen(monitor, context=context, timeout=0.8) as response:
+                    target = json.load(response)["url"]
+                if target:
+                    values.update(probe_app(target))
+            except (URLError, OSError, ValueError, KeyError):
+                pass
             produce(db, "live:collector", values)
+
+
+def probe_app(target):
+    token = os.environ.get("MONITOR_RELAY_TOKEN")
+    if not token:
+        return probe(target)
+    target_address(target)
+    request = Request("http://host.docker.internal:8788/probe",
+                      data=json.dumps({"url": target}).encode(), headers={
+        "Authorization": "Bearer " + token, "Content-Type": "application/json",
+    })
+    with urlopen(request, timeout=1.2) as response:
+        readings = json.load(response)
+    return {name: readings[name] for name in ("app_up", "app_http_ms") if name in readings}
 
 
 def heartbeat(stop):
@@ -164,6 +198,28 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+class DockerEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    container_id: str = Field(pattern=r"^[a-f0-9]{64}$")
+    action: Literal["start", "die"]
+    time_nano: int = Field(ge=1, le=9223372036854775807)
+
+
+@app.post("/api/docker-event", status_code=202)
+def docker_event(event: DockerEvent, authorization: str = Header(default="")):
+    expected = "Bearer " + os.environ["COLLECTOR_TOKEN"]
+    if not hmac.compare_digest(authorization.encode(), expected.encode()):
+        raise HTTPException(401)
+    seconds, nano = divmod(event.time_nano, 1_000_000_000)
+    timestamp = datetime.fromtimestamp(seconds, timezone.utc).replace(microsecond=nano // 1000)
+    with closing(database()) as db:
+        payload_id = produce(db, "docker:" + event.container_id,
+                             {"docker_service_up": int(event.action == "start")},
+                             event_at=timestamp, event_key=f"{event.time_nano}:{event.action}")
+    return {"payload_id": payload_id}
 
 
 @app.get("/api/delivery")

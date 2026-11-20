@@ -18,6 +18,7 @@
     <a href="#incidents" data-page="incidents"><span aria-hidden="true">△</span> Incidents</a>
     <a href="#sharing" data-page="sharing"><span aria-hidden="true">⇄</span> Data sharing</a>
     <a href="#settings" data-page="settings"><span aria-hidden="true">⚙</span> Settings</a>
+    <a href="#team-access" id="team-shortcut" data-page="team-access" hidden><span aria-hidden="true">♙</span> Team access</a>
   </nav>
   <form action="/logout" method="post" class="sign-out"><button type="submit">Sign out</button></form>
 </aside>
@@ -75,6 +76,17 @@
       <p id="systems-note" class="muted">Waiting for readings.</p>
       <ul id="signals" class="row-list"></ul>
     </section>
+    <section class="card">
+      <h2>Monitored app</h2>
+      <p id="app-status" class="muted">Waiting for monitoring settings.</p>
+      <form id="app-monitor-form" class="settings-form" hidden>
+        <label for="app-monitor-url">App health URL</label>
+        <input type="url" id="app-monitor-url" maxlength="80" placeholder="http://192.168.1.25:8787/health">
+        <p class="muted">Use the Windows laptop’s private Wi-Fi address. Leave the field empty to stop checking the app.</p>
+        <button class="button primary" type="submit">Save monitored app</button>
+      </form>
+      <p id="app-monitor-result" role="status"></p>
+    </section>
   </section>
 
   <section id="incidents" data-view hidden>
@@ -93,8 +105,8 @@
   <section id="sharing" data-view hidden>
     <section class="privacy-card">
       <div>
-        <h2>Your detailed records stay with you</h2>
-        <p>Gitmas receives approved summaries, such as memory use and connection times. Detailed records and sign-in secrets stay in your environment.</p>
+        <h2>Delivery &amp; privacy</h2>
+        <p>Reports below show what Gitmas received. To see exactly what was sent, what is waiting, and what failed, open the proof panel on the computer running your collector.</p>
       </div>
       <a class="button" id="local-proof" href="http://127.0.0.1:8091/" target="_blank" rel="noopener noreferrer" hidden>Open local proof panel</a>
     </section>
@@ -155,8 +167,8 @@
         <p class="muted" id="account-access"></p>
       </section>
       <section class="card" id="team-access" hidden>
-        <h2>Team access</h2>
-        <p class="muted">Give a colleague access using the account ID from your sign-in administrator.</p>
+        <h2 id="team-heading" tabindex="-1">Team access</h2>
+        <p class="muted">Ask your sign-in administrator to create your colleague’s account, then add it here using its account ID.</p>
         <form id="team-form" class="settings-form">
           <label for="team-id">Account ID</label>
           <input id="team-id" required maxlength="36" placeholder="Paste the account ID">

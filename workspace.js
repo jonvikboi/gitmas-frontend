@@ -9,6 +9,8 @@ const views = {
 const labels = {
   rtt_ms: 'Network response time',
   tcp_connect_ms: 'Connection time to Gitmas',
+  app_http_ms: 'App response time',
+  app_up: 'App availability',
   cpu_pct: 'Processor usage',
   memory_pct: 'Memory usage',
   disk_pct: 'Storage usage',
@@ -16,11 +18,14 @@ const labels = {
   packet_loss_pct: 'Data lost in transit',
   reachable: 'Network connection',
   service_up: 'Service availability',
+  docker_service_up: 'Docker container',
   auth_failures_30s: 'Failed sign-ins',
 };
 const actions = {
   rtt_ms: 'Check whether other devices on the same network are also slow.',
   tcp_connect_ms: 'Check the connection to Gitmas from another device on the same network.',
+  app_http_ms: 'Try opening the app from a computer on the same Wi-Fi.',
+  app_up: 'Check that the app is running on the Windows laptop and the laptop is on Wi-Fi.',
   packet_loss_pct: 'Ask your network team to check the connection for errors.',
   cpu_pct: 'Check which apps are using the most processing power.',
   memory_pct: 'Check which apps are using the most memory and whether usage keeps rising.',
@@ -28,19 +33,23 @@ const actions = {
   bandwidth_bps: 'Check whether backups, downloads, or other large transfers are running.',
   reachable: 'Check whether the monitored device is on and connected.',
   service_up: 'Try opening the service from inside your organization.',
+  docker_service_up: 'Check whether the container was stopped intentionally. Restart it if it should be running.',
   auth_failures_30s: 'Ask your security team to review recent failed sign-ins in your local records.',
 };
 const reasons = {
   'Availability check failed': 'The system did not respond to its latest check.',
+  'Docker reported that the container stopped': 'Docker reported a stop event for the monitored container.',
   'At least five failed sign-ins in 30 seconds': 'Five or more sign-ins failed in 30 seconds.',
   'Outside the recent median and expected variation': 'The reading changed more than it usually does.',
   'Within the recent baseline': 'The reading is within its usual range.',
   'Within operating limits': 'The reading is within its expected limits.',
   'Baseline warming up': 'Gitmas is still learning what is normal here.',
+  'Watching for a sustained change': 'One or two unusual readings. Gitmas is watching for a lasting change.',
+  'Waiting for three normal readings': 'Readings are improving. Gitmas is checking that they stay normal.',
   'Metric data is stale': 'Gitmas has not received a recent reading.',
 };
 const healthLabels = {Excellent: 'Healthy', Good: 'Learning', Fair: 'Needs attention', Poor: 'Unavailable'};
-const network = new Set(['rtt_ms', 'tcp_connect_ms', 'packet_loss_pct', 'reachable', 'service_up']);
+const network = new Set(['rtt_ms', 'tcp_connect_ms', 'packet_loss_pct', 'reachable', 'service_up', 'app_up', 'app_http_ms', 'docker_service_up']);
 const label = metric => labels[metric] ?? 'System reading';
 const number = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
 let preferences;
@@ -50,6 +59,7 @@ let activePage;
 let currentReportRequest = 0;
 let refreshInProgress = false;
 let incidentSnapshot = '';
+let monitoredUrl;
 
 function amLocal() {
   return ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -63,8 +73,9 @@ function time(value, options = {dateStyle: 'medium', timeStyle: 'medium'}) {
 }
 
 function describe(metric, value) {
+  if (metric === 'docker_service_up') return value ? 'Last reported running' : 'Last reported stopped';
   if (metric === 'reachable') return value ? 'Connected' : 'Unreachable';
-  if (metric === 'service_up') return value ? 'Responding' : 'No response';
+  if (metric === 'service_up' || metric === 'app_up') return value ? 'Responding' : 'No response';
   if (metric === 'bandwidth_bps') {
     return value >= 1e6 ? number.format(value / 1e6) + ' Mb/s' : number.format(value / 1e3) + ' kb/s';
   }
@@ -102,14 +113,14 @@ function titleOf(incident) {
   if (typeOf(incident) === 'sign-in') return 'Several sign-ins failed';
   if (incident.evidence.length > 1) return 'Related network and service issues';
   if (metric === 'service_up') return 'A service stopped responding';
+  if (metric === 'docker_service_up') return 'A Docker container stopped';
+  if (metric === 'app_up') return 'The monitored app stopped responding';
   if (metric === 'reachable') return 'A system could not be reached';
   return label(metric) + ' changed unexpectedly';
 }
 
 function incidentAdvice(incident) {
-  const evidence = incident.evidence;
-  const action = evidence.find(item => network.has(item.metric) && item.metric !== 'service_up') ?? evidence[0];
-  return actions[action?.metric] ?? 'Review the affected system’s latest readings.';
+  return actions[incident.lead_metric] ?? 'Review the affected system’s latest readings.';
 }
 
 function makeRow(name, value, note) {
@@ -123,19 +134,78 @@ function makeRow(name, value, note) {
 
 function renderSystems(collector, metrics) {
   const connection = element('system-health');
-  connection.textContent = collector.state === 'Excellent' ? 'Connected' : healthLabels[collector.state];
+  connection.textContent = connectionLabel(collector);
   connection.dataset.state = collector.state;
   setText('system-check-in', collector.last_seen ? 'Last check-in ' + time(collector.last_seen) : 'No check-in has been received.');
-  setText('systems-note', metrics.length ? 'Shows the latest source in this workspace.' : 'No recent readings to show.');
+  setText('systems-note', metrics.some(row => row.reason === 'Metric data is stale')
+    ? 'Some readings are out of date. Check whether the monitored source is still sending data.'
+    : metrics.length ? 'Shows the latest source in this workspace.' : 'No recent readings to show.');
+  renderMonitoredApp(metrics);
   const list = element('signals');
   list.replaceChildren(...metrics.map(row => {
-    const item = makeRow(label(row.metric), describe(row.metric, row.value), reasons[row.reason] ?? row.reason);
+    if (row.metric === 'docker_service_up') {
+      const item = makeRow(label(row.metric), '', 'Docker event: ' + time(row.event_at));
+      const badge = node('span', row.value ? 'Running' : 'Stopped', 'health');
+      badge.dataset.state = row.state;
+      item.lastChild.replaceWith(badge);
+      return item;
+    }
+    const name = row.source_name ? row.source_name + ' · ' + label(row.metric) : label(row.metric);
+    const item = makeRow(name, describe(row.metric, row.value), reasons[row.reason] ?? row.reason);
     const badge = node('span', healthLabels[row.state], 'health');
     badge.dataset.state = row.state;
     item.lastChild.append(document.createElement('br'), badge);
     return item;
   }));
 }
+
+function renderMonitoredApp(metrics) {
+  const status = metrics.find(row => row.metric === 'app_up');
+  const latency = metrics.find(row => row.metric === 'app_http_ms' && row.event_at === status?.event_at);
+  let message = 'Waiting for monitoring settings.';
+  if (monitoredUrl === null) message = 'No app is selected.';
+  else if (monitoredUrl && !status) message = 'Waiting for the first live check.';
+  else if (status?.reason === 'Metric data is stale') message = 'The last app check is out of date.';
+  else if (status) message = status.value
+    ? 'App responding' + (latency ? ' in ' + describe(latency.metric, latency.value) : '') + '.'
+    : 'App unreachable or returning an error.';
+  setText('app-status', message);
+}
+
+async function loadMonitoredApp() {
+  try {
+    const {url} = await request('/api/monitor');
+    monitoredUrl = url;
+    element('app-monitor-url').value = url ?? '';
+    element('app-monitor-form').hidden = preferences?.role !== 'admin';
+    renderMonitoredApp(fleet?.metrics ?? []);
+  } catch {
+    setText('app-status', 'Could not load the monitored app settings.');
+  }
+}
+
+element('app-monitor-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  try {
+    const {url} = await request('/api/monitor', {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url: element('app-monitor-url').value.trim() || null}),
+    });
+    monitoredUrl = url;
+    setText('app-monitor-result', url ? 'Saved. Gitmas will check this app in live mode.' : 'App monitoring turned off.');
+    renderMonitoredApp([]);
+    refresh();
+  } catch (error) {
+    setText('app-monitor-result', error.message === '422'
+      ? 'Use the laptop’s address on the configured Wi-Fi network, with :8787/health.'
+      : 'Could not save the app address. Try again.');
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function renderIncidents(filterChanged = false) {
   if (!fleet) return;
@@ -157,26 +227,42 @@ function renderIncidents(filterChanged = false) {
     detail.dataset.key = JSON.stringify(evidence.map(item => [item.source_id, item.metric]));
     detail.open = expanded.has(detail.dataset.key);
     const readingsList = node('ul', undefined, 'row-list');
-    readingsList.append(...evidence.map(item => makeRow(
-      label(item.metric), describe(item.metric, item.value),
-      item.baseline === null ? (reasons[item.reason] ?? item.reason) : 'Usually around ' + describe(item.metric, item.baseline),
-    )));
+    readingsList.append(...evidence.map(item => {
+      const name = item.source_name ? item.source_name + ' · ' + label(item.metric) : label(item.metric);
+      const range = item.expected_range?.map(value => describe(item.metric, value)).join(' to ');
+      const explanation = range ? 'Expected range ' + range : (reasons[item.reason] ?? item.reason);
+      const row = makeRow(name, describe(item.metric, item.value), explanation + ' · ' + time(item.event_at));
+      const link = node('a', 'View source report', 'row-note');
+      link.href = '#sharing?report=' + encodeURIComponent(item.payload_id);
+      row.firstChild.append(link);
+      return row;
+    }));
     if (evidence.length > 1) {
       detail.append(node('summary', 'Why these readings are grouped'),
-        node('p', 'These readings came from the same monitored source within 30 seconds. They may be related.'), readingsList);
+        node('p', incident.reason), readingsList);
     } else {
       detail.append(node('summary', 'See the readings'), readingsList);
     }
     const next = node('p');
     next.append(node('strong', 'What to check first'), node('br'), document.createTextNode(incidentAdvice(incident)));
-    card.append(node('h2', titleOf(incident)), node('p', time(incident.event_at), 'incident-meta'), next, detail);
+    const status = incident.recovered_at ? 'Recovered ' + time(incident.recovered_at) : 'Open';
+    const timing = 'First observed ' + time(incident.started_at) + ' · Confirmed ' + time(incident.confirmed_at);
+    card.append(node('h2', titleOf(incident)), node('p', status, 'incident-meta'), node('p', timing, 'incident-meta'));
+    if (incident.hypothesis) card.append(node('p', incident.hypothesis));
+    card.append(next, detail);
     return card;
   }));
 }
 
+function connectionLabel(collector) {
+  if (!collector.last_seen) return 'Awaiting first check-in';
+  if (collector.state === 'Poor') return 'Stopped checking in';
+  if (collector.state === 'Fair') return 'Check-in delayed';
+  return 'Connected';
+}
+
 function renderOverview(collector, metrics, incidents) {
-  const connection = collector.state === 'Excellent' ? 'Connected' : healthLabels[collector.state];
-  setText('summary-connection', connection);
+  setText('summary-connection', connectionLabel(collector));
   setText('summary-check-in', collector.last_seen ? 'Last check-in ' + time(collector.last_seen, {timeStyle: 'short'}) : 'No check-in yet');
   const readingsToCheck = metrics.filter(row => ['Fair', 'Poor'].includes(row.state)).length;
   setText('summary-signals', metrics.length ? String(readingsToCheck) : '—');
@@ -298,7 +384,7 @@ async function refreshReports() {
   try {
     const reports = await request('/api/sharing');
     element('report-list').replaceChildren(...reports.map(report => {
-      const row = makeRow(time(report.received_at), '', 'Received by Gitmas');
+      const row = makeRow(time(report.received_at), '', 'Report ' + report.payload_id.slice(0, 8));
       const button = node('button', 'View report', 'button');
       button.type = 'button';
       button.addEventListener('click', () => openReport(report.payload_id));
@@ -351,16 +437,19 @@ function setPreferences(settings) {
   element('workspace-form').querySelector('button').hidden = !mayEdit;
   element('workspace-form').querySelector('button').disabled = !mayEdit;
   element('team-access').hidden = !settings.manage_team;
+  element('team-shortcut').hidden = !settings.manage_team;
   element('local-proof').hidden = !(settings.local_proof_available && amLocal());
 }
 
 async function loadPreferences() {
   try {
     setPreferences(await request('/api/workspace'));
+    if (activePage === 'systems') loadMonitoredApp();
     renderFleet();
     if (activePage === 'overview') renderChart();
     if (activePage === 'sharing') refreshReports();
     if (activePage === 'settings' && preferences.manage_team) refreshTeam();
+    if (location.hash === '#team-access' && preferences.manage_team) element('team-heading').focus();
   } catch {
     setText('save-status', 'Could not load workspace settings. Reload to try again.');
   }
@@ -457,7 +546,8 @@ document.querySelector('.skip-link').addEventListener('click', event => {
 });
 
 function navigate(focusTitle) {
-  const view = location.hash.slice(1);
+  const [route, query] = location.hash.slice(1).split('?');
+  const view = route === 'team-access' ? 'settings' : route;
   activePage = Object.hasOwn(views, view) ? view : 'overview';
   const [title, description] = views[activePage];
   setText('page-title', title);
@@ -467,14 +557,22 @@ function navigate(focusTitle) {
     section.hidden = section.id !== activePage;
   });
   document.querySelectorAll('[data-page]').forEach(link => {
-    if (link.dataset.page === activePage) link.setAttribute('aria-current', 'page');
+    if (link.dataset.page === (route === 'team-access' && preferences?.manage_team ? route : activePage)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
   element('workspace-error').hidden = true;
-  if (focusTitle) element('page-title').focus();
+  if (focusTitle) element(route === 'team-access' && preferences?.manage_team ? 'team-heading' : 'page-title').focus();
   renderFleet();
   if (activePage === 'overview') renderChart();
-  if (activePage === 'sharing') refreshReports();
+  if (activePage === 'systems' && preferences) loadMonitoredApp();
+  if (activePage === 'sharing') {
+    refreshReports();
+    const reference = new URLSearchParams(query).get('report');
+    if (reference) {
+      element('report-id').value = reference;
+      openReport(reference);
+    }
+  }
   else if (activePage === 'settings' && preferences?.manage_team) refreshTeam();
   else refresh();
 }
