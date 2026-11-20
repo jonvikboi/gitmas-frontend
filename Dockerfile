@@ -5,7 +5,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY analysis_rules.py contract.py ./
 
 FROM common AS api
-COPY backend.py dashboard.html ./
+RUN pip install --no-cache-dir "msal>=1.39,<2" "authlib>=1.6,<2"
+COPY company_auth.py keycloak_auth.py backend.py dashboard.html login.html company_login.html login.js workspace.js workspace.css ./
 
 FROM common AS collector
 COPY collector.py replay.json ./

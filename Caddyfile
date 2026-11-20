@@ -1,4 +1,5 @@
 https://proxy, https://localhost {
     tls internal
+    reverse_proxy /identity/* keycloak:8080
     reverse_proxy api:8000
 }

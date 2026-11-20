@@ -1,0 +1,47 @@
+{
+  "realm": "gitmas",
+  "displayName": "Gitmas",
+  "loginTheme": "gitmas",
+  "enabled": true,
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "sslRequired": "external",
+  "clients": [
+    {
+      "clientId": "gitmas",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KEYCLOAK_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["https://localhost:8443/auth/company/callback"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://localhost:8443/login"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "8ea2b30c-498f-4beb-8b55-50930a516c73",
+      "username": "operator",
+      "firstName": "Primary",
+      "lastName": "Admin",
+      "email": "admin@primary.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${KEYCLOAK_FIRST_PASSWORD}", "temporary": false}]
+    },
+    {
+      "id": "50663b7e-9352-49e7-a8ee-66826809f19a",
+      "username": "operator-second",
+      "firstName": "Second",
+      "lastName": "Viewer",
+      "email": "viewer@second.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "${KEYCLOAK_SECOND_PASSWORD}", "temporary": false}]
+    }
+  ]
+}

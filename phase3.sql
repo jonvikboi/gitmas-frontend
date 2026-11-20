@@ -11,4 +11,39 @@ ALTER TABLE collector_health ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS scope ON collector_health;
 CREATE POLICY scope ON collector_health USING (tenant = current_setting('gitmas.tenant', true));
 GRANT SELECT, INSERT, UPDATE ON collector_health TO gitmas_runtime;
+CREATE INDEX IF NOT EXISTS recent_deliveries
+    ON observations (tenant, received_at DESC, payload_id DESC) WHERE ordinal = 0;
+CREATE TABLE IF NOT EXISTS workspace_preferences (
+    tenant text PRIMARY KEY,
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    time_zone text NOT NULL
+);
+ALTER TABLE workspace_preferences ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON workspace_preferences;
+CREATE POLICY scope ON workspace_preferences USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT, INSERT, UPDATE ON workspace_preferences TO gitmas_runtime;
+CREATE TABLE IF NOT EXISTS company_members (
+    directory_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    tenant text NOT NULL,
+    display_name text NOT NULL,
+    role text NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
+    active boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (directory_id, subject_id)
+);
+CREATE TABLE IF NOT EXISTS company_sessions (
+    token_digest bytea PRIMARY KEY,
+    directory_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    expires_at timestamptz NOT NULL,
+    FOREIGN KEY (directory_id, subject_id) REFERENCES company_members ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS company_login_flows (
+    token_digest bytea PRIMARY KEY,
+    flow jsonb NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+GRANT SELECT ON company_members TO gitmas_runtime;
+GRANT INSERT, UPDATE (display_name, role, active) ON company_members TO gitmas_runtime;
+GRANT SELECT, INSERT, DELETE ON company_sessions, company_login_flows TO gitmas_runtime;
 COMMIT;

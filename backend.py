@@ -3,22 +3,45 @@ import json
 import os
 import secrets
 from pathlib import Path
+from threading import Lock
+from time import monotonic
+from typing import Annotated, Literal
 from uuid import UUID
 
 from analysis_rules import ACTIONS, classify, correlate
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from pydantic import ValidationError
+from pydantic import BaseModel, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from contract import Envelope
+import company_auth
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-basic = HTTPBasic()
+app.include_router(company_auth.router)
+basic = HTTPBasic(auto_error=False)
+accounts = {
+    "operator": ("demo", "OPERATOR_PASSWORD"),
+    "operator-second": ("second", "SECOND_OPERATOR_PASSWORD"),
+}
+session_cookie = "__Host-gitmas_session"
+session_ttl = 8 * 60 * 60
+sessions = {}
+session_lock = Lock()
+login_attempts = []
+
+
+def account_tenant(username, password):
+    tenant, key = accounts.get(username, ("", ""))
+    expected = os.environ.get(key)
+    if expected and secrets.compare_digest(password.encode(), expected.encode()):
+        return tenant
+    return None
+
 def authenticate_collector(request):
     supplied = request.headers.get("authorization", "").encode()
     for tenant, name in (("demo", "COLLECTOR_TOKEN"), ("second", "SECOND_COLLECTOR_TOKEN")):
@@ -28,13 +51,109 @@ def authenticate_collector(request):
     raise HTTPException(401)
 
 
-def operator(credentials: HTTPBasicCredentials = Depends(basic)):
-    accounts = {"operator": ("demo", "OPERATOR_PASSWORD"), "operator-second": ("second", "SECOND_OPERATOR_PASSWORD")}
-    tenant, key = accounts.get(credentials.username, ("", ""))
-    password = os.environ.get(key)
-    if not password or not secrets.compare_digest(credentials.password.encode(), password.encode()):
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+def operator_tenant(request, credentials):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        return member[0] if member else None
+    token = request.cookies.get(session_cookie)
+    if token:
+        with session_lock:
+            session = sessions.get(token)
+            if session and session[1] > monotonic():
+                return session[0]
+    if credentials:
+        return account_tenant(credentials.username, credentials.password)
+    return None
+
+
+def operator(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic)):
+    tenant = operator_tenant(request, credentials)
+    if not tenant:
+        raise HTTPException(401)
     return tenant
+
+
+@app.get("/workspace.css", include_in_schema=False)
+def workspace_style():
+    return FileResponse("workspace.css", media_type="text/css")
+
+
+@app.get("/login.js", include_in_schema=False)
+def login_script():
+    return FileResponse("login.js", media_type="text/javascript")
+
+
+@app.get("/workspace.js", include_in_schema=False)
+def workspace_script():
+    return FileResponse("workspace.js", media_type="text/javascript")
+
+
+@app.get("/login", include_in_schema=False)
+def login_page(request: Request):
+    if operator_tenant(request, None):
+        return RedirectResponse("/", status_code=303)
+    content = Path("login.html").read_text(encoding="utf-8")
+    if company_auth.mode() != "demo":
+        content = Path("company_login.html").read_text(encoding="utf-8")
+        if company_auth.mode() == "keycloak":
+            content = content.replace("Use your Microsoft work account.", "Use the account provided by your organization.")
+            content = content.replace("Sign in with Microsoft", "Continue to company sign-in")
+        if request.query_params.get("company") == "denied":
+            content = content.replace('id="login-error" hidden', 'id="login-error"')
+    return HTMLResponse(content, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+
+
+@app.post("/api/session")
+async def sign_in(request: Request):
+    if company_auth.mode() != "demo":
+        raise HTTPException(404)
+    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+        raise HTTPException(415)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 4096:
+            raise HTTPException(413)
+        body.extend(chunk)
+    try:
+        data = json.loads(body)
+        username, password = data["username"], data["password"]
+        if not isinstance(username, str) or not isinstance(password, str):
+            raise ValueError
+        if len(username) > 80 or len(password) > 256:
+            raise ValueError
+        tenant = account_tenant(username, password)
+    except (TypeError, KeyError, ValueError):
+        raise HTTPException(400, "Invalid sign-in request") from None
+    with session_lock:
+        now = monotonic()
+        login_attempts[:] = [attempt for attempt in login_attempts if now - attempt < 60]
+        if len(login_attempts) >= 15:
+            raise HTTPException(429, headers={"Retry-After": "60"})
+        if not tenant:
+            login_attempts.append(now)
+            raise HTTPException(401)
+        expired = [token for token, (_, expires) in sessions.items() if expires <= now]
+        for token in expired:
+            del sessions[token]
+        sessions.pop(request.cookies.get(session_cookie), None)
+        if len(sessions) >= 1024:
+            raise HTTPException(503)
+        token = secrets.token_urlsafe(32)
+        sessions[token] = (tenant, now + session_ttl)
+    response = JSONResponse({"status": "ok"}, headers={"Cache-Control": "no-store"})
+    response.set_cookie(session_cookie, token, max_age=session_ttl, secure=True, httponly=True, samesite="strict")
+    return response
+
+
+@app.post("/logout", include_in_schema=False)
+def sign_out(request: Request):
+    if company_auth.mode() in ("entra", "keycloak"):
+        company_auth.logout(request)
+    with session_lock:
+        sessions.pop(request.cookies.get(session_cookie), None)
+    response = RedirectResponse("/login", status_code=303, headers={"Cache-Control": "no-store"})
+    response.delete_cookie(session_cookie, secure=True, httponly=True, samesite="strict")
+    return response
 
 
 def database():
@@ -99,9 +218,11 @@ def persist(tenant, envelope, digest):
     return {"payload_id": envelope.payload_id, "sha256": digest}
 
 
-@app.get("/", dependencies=[Depends(operator)])
-def dashboard():
-    return HTMLResponse(Path("dashboard.html").read_text(encoding="utf-8"))
+@app.get("/")
+def dashboard(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic)):
+    if not operator_tenant(request, credentials):
+        return RedirectResponse("/login", status_code=303, headers={"Cache-Control": "no-store"})
+    return FileResponse("dashboard.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/readings")
@@ -195,3 +316,156 @@ def fleet(tenant: str = Depends(operator)):
             incidents.append({"source_id": source, **flagged[-1]})
     return {"collector": {"state": collector_state, "last_seen": last_seen, "age_seconds": age},
             "metrics": metrics, "incidents": correlate(incidents)}
+
+
+class WorkspacePreferences(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    time_zone: Literal["local", "UTC", "Asia/Kolkata", "Europe/London", "America/New_York"]
+
+
+@app.get("/api/workspace")
+def workspace_preferences(request: Request, tenant: str = Depends(operator)):
+    member = company_auth.identity(request)
+    if not member and company_auth.mode() != "demo":
+        raise HTTPException(401)
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute("SELECT name, time_zone FROM workspace_preferences WHERE tenant = %s", (tenant,))
+        saved = cursor.fetchone()
+    default_name = "Primary workspace" if tenant == "demo" else "Second workspace"
+    name, time_zone = saved or (default_name, "local")
+    return {
+        "name": name,
+        "time_zone": time_zone,
+        "account": member[1] if member else ("operator" if tenant == "demo" else "operator-second"),
+        "role": member[2] if member else "admin",
+        "manage_team": company_auth.mode() == "keycloak" and bool(member and member[2] == "admin"),
+        "local_proof_available": company_auth.mode() == "demo" and tenant == "demo",
+    }
+
+
+@app.put("/api/workspace")
+def save_preferences(preferences: WorkspacePreferences, request: Request, tenant: str = Depends(operator)):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        if not member or member[2] != "admin":
+            raise HTTPException(403)
+    if request.headers.get("content-type", "").partition(";")[0] != "application/json":
+        raise HTTPException(415)
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """
+            INSERT INTO workspace_preferences (tenant, name, time_zone) VALUES (%s, %s, %s)
+            ON CONFLICT (tenant) DO UPDATE SET name = EXCLUDED.name, time_zone = EXCLUDED.time_zone
+            """,
+            (tenant, preferences.name, preferences.time_zone),
+        )
+    return preferences
+
+
+class TeamMember(BaseModel):
+    subject_id: UUID
+    display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    role: Literal["admin", "operator", "viewer"]
+
+
+def team_admin(request: Request):
+    member = company_auth.identity(request)
+    if company_auth.mode() != "keycloak" or not member or member[2] != "admin":
+        raise HTTPException(403)
+    return member
+
+
+@app.get("/api/team")
+def team(member=Depends(team_admin)):
+    with database() as conn:
+        rows = conn.execute(
+            """SELECT subject_id, display_name, role FROM company_members
+               WHERE directory_id = %s AND tenant = %s AND active ORDER BY display_name""",
+            (company_auth.keycloak_auth.DIRECTORY_ID, member[0]),
+        ).fetchall()
+    return [{"subject_id": subject, "display_name": name, "role": role, "self": subject == member[3]}
+            for subject, name, role in rows]
+
+
+@app.post("/api/team")
+def add_team_member(details: TeamMember, request: Request, member=Depends(team_admin)):
+    if request.headers.get("content-type", "").partition(";")[0] != "application/json":
+        raise HTTPException(415)
+    with database() as conn:
+        updated = conn.execute(
+            """INSERT INTO company_members (directory_id, subject_id, tenant, display_name, role)
+               VALUES (%s, %s, %s, %s, %s)
+               ON CONFLICT (directory_id, subject_id) DO UPDATE
+                 SET display_name = EXCLUDED.display_name, role = EXCLUDED.role, active = true
+               WHERE company_members.tenant = EXCLUDED.tenant AND NOT company_members.active
+               RETURNING subject_id""",
+            (company_auth.keycloak_auth.DIRECTORY_ID, details.subject_id, member[0], details.display_name, details.role),
+        ).fetchone()
+        if not updated:
+            raise HTTPException(409, "This account already has a workspace membership.")
+    return {"status": "added"}
+
+
+@app.delete("/api/team/{subject_id}")
+def remove_team_member(subject_id: UUID, member=Depends(team_admin)):
+    if subject_id == member[3]:
+        raise HTTPException(409, "You cannot remove your own access.")
+    directory = company_auth.keycloak_auth.DIRECTORY_ID
+    with database() as conn:
+        changed = conn.execute(
+            """UPDATE company_members SET active = false
+               WHERE directory_id = %s AND subject_id = %s AND tenant = %s AND active
+               RETURNING subject_id""",
+            (directory, subject_id, member[0]),
+        ).fetchone()
+        if not changed:
+            raise HTTPException(404)
+        conn.execute("DELETE FROM company_sessions WHERE directory_id = %s AND subject_id = %s",
+                     (directory, subject_id))
+    return {"status": "removed"}
+
+
+@app.get("/api/sharing")
+def shared_reports(tenant: str = Depends(operator)):
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """
+            SELECT payload_id, event_at, received_at FROM observations
+            WHERE tenant = %s AND ordinal = 0
+            ORDER BY received_at DESC, payload_id DESC LIMIT 12
+            """,
+            (tenant,),
+        )
+        return [
+            {"payload_id": payload_id, "event_at": event_at, "received_at": received_at}
+            for payload_id, event_at, received_at in cursor.fetchall()
+        ]
+
+
+@app.get("/api/sharing/{payload_id}")
+def shared_report(payload_id: UUID, tenant: str = Depends(operator)):
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """
+            SELECT o.metric, o.value, o.source_id, o.event_at, o.received_at, r.digest
+            FROM observations o JOIN receipts r USING (tenant, payload_id)
+            WHERE o.tenant = %s AND o.payload_id = %s ORDER BY o.ordinal
+            """,
+            (tenant, payload_id),
+        )
+        records = cursor.fetchall()
+    if not records:
+        raise HTTPException(404, "Report not found")
+    return {
+        "payload_id": payload_id,
+        "received_at": records[0][4],
+        "sha256": records[0][5],
+        "signals": [
+            {"metric": metric, "value": value, "source_id": source, "event_at": event}
+            for metric, value, source, event, _, _ in records
+        ],
+    }

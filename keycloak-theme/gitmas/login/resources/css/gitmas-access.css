@@ -1,0 +1,20 @@
+.login-pf,.login-pf body,html,body{
+  background:radial-gradient(ellipse at 50% 5%,#c9eade 0,transparent 48%),linear-gradient(155deg,#f4faf7,#eaf2ee)!important;
+  color:#132d26;
+  font-family:"Segoe UI",system-ui,sans-serif;
+}
+body .pf-v5-c-login{min-height:100vh}
+body .pf-v5-c-login__container{grid-template-columns:minmax(0,27rem);justify-content:center;padding-inline:1rem}
+body .pf-v5-c-login__main,.login-pf .card-pf{
+  background:#fff;border:1px solid #c8dfd5;border-top:4px solid #246f57;border-radius:1.1rem;
+  box-shadow:0 22px 65px #143f2917;
+}
+#kc-header-wrapper{font-size:1.4rem;font-weight:750;letter-spacing:-.035em;color:#112f26;text-transform:none}
+#kc-header-wrapper::before{content:"G";display:inline-grid;place-items:center;background:#154e3d;color:#e5f8ed;border-radius:.55rem;width:2rem;height:2rem;margin-right:.6rem;font-size:1.18rem}
+#kc-page-title{font-weight:750;letter-spacing:-.04em;color:#132d26}
+#kc-form input{color:#132d26}
+#kc-login{background:#145f49;color:white;border-radius:.55rem;font-weight:650}
+#kc-login:hover{background:#0d503c}
+body .pf-v5-c-login__container{min-height:100dvh;align-content:center}
+#kc-header-wrapper.pf-v5-c-brand,#kc-header-wrapper *{color:#112f26!important}
+body .pf-v5-c-login__main::before,body .pf-v5-c-login__main::after{display:none}

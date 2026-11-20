@@ -1,106 +1,180 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gitmas | Gateway latency</title>
-<style>
-body{font:16px system-ui;background:#edf3f6;color:#153247;margin:0}
-main{max-width:60rem;margin:auto;padding:3rem 1rem}
-section{background:#fff;border:1px solid #cbdce5;border-radius:12px;padding:1.5rem}
-h1{font-size:2rem;margin:.5rem 0 1.5rem} h2{font-size:1rem}
-canvas{width:100%;height:auto} dd{overflow-wrap:anywhere;margin:0 0 1rem}
-dt{font-weight:600} #latest{font-size:2rem;font-weight:700}
-</style>
-<main>
-<p>Gitmas</p>
-<h1 id="chart-title">Network timing</h1>
-<section>
-<h2>Latest reading</h2>
-<p id="latest" aria-live="polite">Waiting for a reading</p>
-<canvas id="chart" width="800" height="260" aria-label="Gateway latency history in milliseconds"></canvas>
-<dl><dt>Event time (UTC)</dt><dd id="time"></dd><dt>Payload ID</dt><dd id="payload"></dd>
-<dt>Received SHA-256</dt><dd id="digest"></dd></dl>
-</section>
-<section>
-<h2>Collector connection</h2>
-<p id="fleet" aria-live="polite">Waiting for heartbeat</p>
-<h2>Monitored signals</h2>
-<ul id="signals"></ul>
-<h2>Anomaly evidence and next steps</h2>
-<ul id="incidents"></ul>
-</section>
+<title>Gitmas workspace</title>
+<link rel="stylesheet" href="/workspace.css">
+<script src="/workspace.js" defer></script>
+</head>
+<body class="workspace-shell">
+<a class="skip-link" href="#page-title">Skip to content</a>
+<aside class="sidebar">
+  <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">G</span> Gitmas</a>
+  <p class="sidebar-workspace" id="workspace-name">Workspace</p>
+  <nav aria-label="Workspace">
+    <a href="#overview" data-page="overview"><span aria-hidden="true">◫</span> Overview</a>
+    <a href="#systems" data-page="systems"><span aria-hidden="true">▤</span> Systems</a>
+    <a href="#incidents" data-page="incidents"><span aria-hidden="true">△</span> Incidents</a>
+    <a href="#sharing" data-page="sharing"><span aria-hidden="true">⇄</span> Data sharing</a>
+    <a href="#settings" data-page="settings"><span aria-hidden="true">⚙</span> Settings</a>
+  </nav>
+  <form action="/logout" method="post" class="sign-out"><button type="submit">Sign out</button></form>
+</aside>
+
+<main class="workspace-content" id="main">
+  <header class="page-header">
+    <h1 id="page-title" tabindex="-1">Overview</h1>
+    <p id="page-description">See how your systems are doing and what needs attention.</p>
+  </header>
+  <p id="workspace-error" class="notice error" role="alert" hidden></p>
+
+  <section id="overview" data-view>
+    <div class="summary-grid">
+      <a class="card summary-card" href="#systems">
+        <span class="summary-label">Connection</span>
+        <strong id="summary-connection">Checking…</strong>
+        <span id="summary-check-in" class="muted">Waiting for the first check-in</span>
+      </a>
+      <a class="card summary-card" href="#systems">
+        <span class="summary-label">Readings to check</span>
+        <strong id="summary-signals">—</strong>
+        <span class="muted">Open systems</span>
+      </a>
+      <a class="card summary-card" href="#incidents">
+        <span class="summary-label">Recent incidents</span>
+        <strong id="summary-incidents">—</strong>
+        <span class="muted">Review what changed</span>
+      </a>
+    </div>
+    <div class="overview-grid">
+      <section class="card chart-card" aria-labelledby="chart-title">
+        <h2 id="chart-title">Connection time</h2>
+        <p class="muted" id="chart-caption">Waiting for a reading.</p>
+        <p class="current-reading" id="latest">—</p>
+        <canvas id="chart" width="800" height="280" aria-label="Recent connection times in milliseconds"></canvas>
+        <p id="chart-range" class="chart-range muted"></p>
+      </section>
+      <section class="card next-card">
+        <h2>What needs attention</h2>
+        <div id="next-action"><p class="muted">Checking for issues…</p></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="systems" data-view hidden>
+    <div class="card connection-card">
+      <div>
+        <h2>Monitoring connection</h2>
+        <p class="muted" id="system-check-in">Waiting for the first check-in.</p>
+      </div>
+      <span id="system-health" class="health">Checking…</span>
+    </div>
+    <section class="card">
+      <h2>Latest system readings</h2>
+      <p id="systems-note" class="muted">Waiting for readings.</p>
+      <ul id="signals" class="row-list"></ul>
+    </section>
+  </section>
+
+  <section id="incidents" data-view hidden>
+    <div class="filter-bar">
+      <label for="incident-filter">Show</label>
+      <select id="incident-filter">
+        <option value="all">All incidents</option>
+        <option value="network">Network and availability</option>
+        <option value="system">System usage</option>
+        <option value="sign-in">Sign-ins</option>
+      </select>
+    </div>
+    <div id="incident-list" class="incident-list"><p class="muted">Checking for incidents…</p></div>
+  </section>
+
+  <section id="sharing" data-view hidden>
+    <section class="privacy-card">
+      <div>
+        <h2>Your detailed records stay with you</h2>
+        <p>Gitmas receives approved summaries, such as memory use and connection times. Detailed records and sign-in secrets stay in your environment.</p>
+      </div>
+      <a class="button" id="local-proof" href="http://127.0.0.1:8091/" target="_blank" rel="noopener noreferrer" hidden>Open local proof panel</a>
+    </section>
+    <div class="overview-grid sharing-grid">
+      <section class="card">
+        <div class="card-heading"><h2>Recently received reports</h2><button class="button" type="button" id="refresh-reports">Refresh</button></div>
+        <p id="reports-state" class="muted" role="status"></p>
+        <ul id="report-list" class="row-list"></ul>
+      </section>
+      <section class="card" id="report-detail">
+        <h2>Find a report</h2>
+        <form id="report-search" class="report-search">
+          <label for="report-id">Report reference</label>
+          <input id="report-id" name="reference" maxlength="36" required placeholder="Paste a report reference">
+          <button class="button" type="submit">Find report</button>
+        </form>
+        <p id="report-error" class="notice error" role="alert" hidden></p>
+        <div id="report-content" hidden>
+          <h3 id="report-title" tabindex="-1">Report details</h3>
+          <p id="report-received" class="muted"></p>
+          <ul id="report-signals" class="row-list"></ul>
+          <details class="receipt">
+            <summary>Verification details</summary>
+            <dl><dt>Report reference</dt><dd id="report-reference"></dd>
+            <dt>Verification code (SHA-256)</dt><dd id="report-code"></dd></dl>
+          </details>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <section id="settings" data-view hidden>
+    <div class="settings-grid">
+      <section class="card">
+        <h2>Workspace preferences</h2>
+        <p class="muted">These preferences apply to everyone in this workspace.</p>
+        <form id="workspace-form" class="settings-form">
+          <label for="workspace-input">Workspace name</label>
+          <input id="workspace-input" name="name" maxlength="60" required>
+          <label for="time-zone">Display time</label>
+          <select id="time-zone" name="time_zone">
+            <option value="local">My device’s time</option>
+            <option value="UTC">Coordinated Universal Time (UTC)</option>
+            <option value="Asia/Kolkata">India</option>
+            <option value="Europe/London">London</option>
+            <option value="America/New_York">New York</option>
+          </select>
+          <button class="button primary" type="submit" disabled>Save settings</button>
+          <p id="save-status" role="status"></p>
+        </form>
+      </section>
+      <section class="card">
+        <h2>Your access</h2>
+        <dl class="access-details">
+          <dt>Signed in as</dt><dd id="account-name">—</dd>
+          <dt>Role</dt><dd id="account-role">—</dd>
+        </dl>
+        <p class="muted" id="account-access"></p>
+      </section>
+      <section class="card" id="team-access" hidden>
+        <h2>Team access</h2>
+        <p class="muted">Give a colleague access using the account ID from your sign-in administrator.</p>
+        <form id="team-form" class="settings-form">
+          <label for="team-id">Account ID</label>
+          <input id="team-id" required maxlength="36" placeholder="Paste the account ID">
+          <label for="team-name">Name</label>
+          <input id="team-name" required maxlength="120">
+          <label for="team-role">Access level</label>
+          <select id="team-role">
+            <option value="viewer">Viewer</option>
+            <option value="operator">Operator</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button class="button primary" type="submit">Add to workspace</button>
+        </form>
+        <p id="team-status" role="status"></p>
+        <ul id="team-list" class="row-list"></ul>
+      </section>
+    </div>
+  </section>
 </main>
-<script>
-const element = id => document.getElementById(id);
-async function refresh() {
-  try {
-    const response = await fetch('/api/readings', {cache: 'no-store'});
-    if (!response.ok) throw new Error('Readings unavailable');
-    const rows = await response.json();
-    if (!rows.length) return;
-    const latest = rows.at(-1);
-    element('chart-title').textContent = latest.metric === 'tcp_connect_ms'
-      ? 'Live TCP connection time to ingest' : 'Fixture gateway latency';
-    element('latest').textContent = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(latest.value) + ' ms';
-    element('time').textContent = latest.event_at;
-    element('payload').textContent = latest.payload_id;
-    element('digest').textContent = latest.sha256;
-    const canvas = element('chart');
-    const context = canvas.getContext('2d');
-    const max = Math.max(50, ...rows.map(row => row.value));
-    const times = rows.map(row => Date.parse(row.event_at));
-    const span = Math.max(1, times.at(-1) - times[0]);
-    context.clearRect(0, 0, 800, 260);
-    context.font = '14px system-ui';
-    context.fillStyle = '#153247';
-    context.fillText(Math.round(max) + ' ms', 4, 24);
-    context.fillText('0 ms', 4, 234);
-    context.strokeStyle = '#bfd2df';
-    context.strokeRect(68, 20, 712, 210);
-    context.strokeStyle = '#007a75';
-    context.lineWidth = 3;
-    context.beginPath();
-    rows.forEach((row, index) => {
-      const x = 68 + 712 * (times[index] - times[0]) / span;
-      const y = 230 - 210 * row.value / max;
-      if (index === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-      if (rows.length === 1) context.arc(x, y, 3, 0, Math.PI * 2);
-    });
-    context.stroke();
-    context.fillText(new Date(times[0]).toISOString().slice(11, 19), 68, 252);
-    context.fillText(new Date(times.at(-1)).toISOString().slice(11, 19) + ' UTC', 675, 252);
-  } catch {
-    element('latest').textContent = 'Could not refresh readings';
-  }
-}
-function fillList(id, entries) {
-  element(id).replaceChildren(...entries.map(text => {
-    const item = document.createElement('li');
-    item.textContent = text;
-    return item;
-  }));
-}
-async function refreshFleet() {
-  try {
-    const response = await fetch('/api/fleet', {cache: 'no-store'});
-    if (!response.ok) throw new Error('Fleet unavailable');
-    const {collector, metrics, incidents} = await response.json();
-    element('fleet').textContent = collector.state + (collector.last_seen ? ' · Last heartbeat ' + collector.last_seen : ' · No heartbeat');
-    fillList('signals', metrics.map(row => row.metric + ' · ' + row.value + ' · ' + row.state + ' · ' + row.reason));
-    fillList('incidents', incidents.map(row => {
-      const evidence = row.evidence.map(item => item.metric + ' ' + item.value +
-        (item.baseline === null ? '' : ' vs baseline ' + item.baseline));
-      return row.event_at + ' · ' + row.title + ' · ' + row.reason +
-        ' Evidence: ' + evidence.join(', ') + '. ' + row.action;
-    }));
-  } catch {
-    element('fleet').textContent = 'Could not refresh collector status';
-  }
-}
-refresh();
-refreshFleet();
-setInterval(refresh, 2000);
-setInterval(refreshFleet, 2000);
-</script>
+</body>
 </html>

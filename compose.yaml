@@ -16,9 +16,15 @@ services:
     build:
       context: .
       target: api
-    command: ["uvicorn", "backend:app", "--host", "0.0.0.0"]
+    command: ["uvicorn", "backend:app", "--host", "0.0.0.0", "--no-access-log"]
     environment:
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD}
+      AUTH_MODE: ${AUTH_MODE:-demo}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
+      ENTRA_REDIRECT_URI: ${ENTRA_REDIRECT_URI:-https://localhost:8443/auth/company/callback}
       COLLECTOR_TOKEN: ${COLLECTOR_TOKEN}
       OPERATOR_PASSWORD: ${OPERATOR_PASSWORD}
       SECOND_COLLECTOR_TOKEN: ${SECOND_COLLECTOR_TOKEN:-}
@@ -70,10 +76,56 @@ services:
     networks:
       - edge
     profiles: ["second-tenant"]
+  keycloak-db:
+    profiles: ["keycloak"]
+    image: postgres:18
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+    volumes:
+      - identity_database:/var/lib/postgresql
+    networks:
+      - identity-db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  keycloak:
+    profiles: ["keycloak"]
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-}
+      KC_HOSTNAME: https://localhost:8443/identity
+      KC_HTTP_ENABLED: 'true'
+      KC_HTTP_RELATIVE_PATH: /identity
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: gitmas-identity-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
+      KEYCLOAK_FIRST_PASSWORD: ${OPERATOR_PASSWORD:-}
+      KEYCLOAK_SECOND_PASSWORD: ${SECOND_OPERATOR_PASSWORD:-}
+    volumes:
+      - ./keycloak-realm.json:/opt/keycloak/data/import/gitmas-realm.json:ro
+      - ./keycloak-theme/gitmas:/opt/keycloak/themes/gitmas:ro
+    networks:
+      - default
+      - identity-db
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
 networks:
   edge:
+  identity-db:
+    internal: true
 volumes:
   database:
   certificates:
   outbox:
   second_outbox:
+  identity_database:
