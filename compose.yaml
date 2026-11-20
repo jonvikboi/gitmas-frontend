@@ -1,0 +1,79 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?Run apply-phase3.ps1}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run start.ps1}
+    volumes:
+      - database:/var/lib/postgresql
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres && test -f /var/lib/postgresql/ready"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  api:
+    build:
+      context: .
+      target: api
+    command: ["uvicorn", "backend:app", "--host", "0.0.0.0"]
+    environment:
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD}
+      COLLECTOR_TOKEN: ${COLLECTOR_TOKEN}
+      OPERATOR_PASSWORD: ${OPERATOR_PASSWORD}
+      SECOND_COLLECTOR_TOKEN: ${SECOND_COLLECTOR_TOKEN:-}
+      SECOND_OPERATOR_PASSWORD: ${SECOND_OPERATOR_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:8443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      - api
+    networks:
+      - default
+      - edge
+  collector:
+    build:
+      context: .
+      target: collector
+    command: ["uvicorn", "collector:app", "--host", "0.0.0.0"]
+    environment:
+      COLLECTOR_TOKEN: ${COLLECTOR_TOKEN}
+      SOURCE_KEY: ${SOURCE_KEY}
+      COLLECTOR_MODE: ${COLLECTOR_MODE:-live}
+    ports:
+      - "127.0.0.1:8091:8000"
+    volumes:
+      - outbox:/state
+      - ./.gitmas-ca:/trust:ro
+    networks:
+      - edge
+  collector-second:
+    build:
+      context: .
+      target: collector
+    command: ["uvicorn", "collector:app", "--host", "0.0.0.0"]
+    environment:
+      COLLECTOR_TOKEN: ${SECOND_COLLECTOR_TOKEN:-}
+      SOURCE_KEY: ${SECOND_SOURCE_KEY:-}
+      FIXTURE_VARIANT: second
+      COLLECTOR_MODE: ${COLLECTOR_MODE:-live}
+    volumes:
+      - second_outbox:/state
+      - ./.gitmas-ca:/trust:ro
+    networks:
+      - edge
+    profiles: ["second-tenant"]
+networks:
+  edge:
+volumes:
+  database:
+  certificates:
+  outbox:
+  second_outbox:

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitmas | Gateway latency</title>
+<style>
+body{font:16px system-ui;background:#edf3f6;color:#153247;margin:0}
+main{max-width:60rem;margin:auto;padding:3rem 1rem}
+section{background:#fff;border:1px solid #cbdce5;border-radius:12px;padding:1.5rem}
+h1{font-size:2rem;margin:.5rem 0 1.5rem} h2{font-size:1rem}
+canvas{width:100%;height:auto} dd{overflow-wrap:anywhere;margin:0 0 1rem}
+dt{font-weight:600} #latest{font-size:2rem;font-weight:700}
+</style>
+<main>
+<p>Gitmas</p>
+<h1 id="chart-title">Network timing</h1>
+<section>
+<h2>Latest reading</h2>
+<p id="latest" aria-live="polite">Waiting for a reading</p>
+<canvas id="chart" width="800" height="260" aria-label="Gateway latency history in milliseconds"></canvas>
+<dl><dt>Event time (UTC)</dt><dd id="time"></dd><dt>Payload ID</dt><dd id="payload"></dd>
+<dt>Received SHA-256</dt><dd id="digest"></dd></dl>
+</section>
+<section>
+<h2>Collector connection</h2>
+<p id="fleet" aria-live="polite">Waiting for heartbeat</p>
+<h2>Monitored signals</h2>
+<ul id="signals"></ul>
+<h2>Anomaly evidence and next steps</h2>
+<ul id="incidents"></ul>
+</section>
+</main>
+<script>
+const element = id => document.getElementById(id);
+async function refresh() {
+  try {
+    const response = await fetch('/api/readings', {cache: 'no-store'});
+    if (!response.ok) throw new Error('Readings unavailable');
+    const rows = await response.json();
+    if (!rows.length) return;
+    const latest = rows.at(-1);
+    element('chart-title').textContent = latest.metric === 'tcp_connect_ms'
+      ? 'Live TCP connection time to ingest' : 'Fixture gateway latency';
+    element('latest').textContent = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2}).format(latest.value) + ' ms';
+    element('time').textContent = latest.event_at;
+    element('payload').textContent = latest.payload_id;
+    element('digest').textContent = latest.sha256;
+    const canvas = element('chart');
+    const context = canvas.getContext('2d');
+    const max = Math.max(50, ...rows.map(row => row.value));
+    const times = rows.map(row => Date.parse(row.event_at));
+    const span = Math.max(1, times.at(-1) - times[0]);
+    context.clearRect(0, 0, 800, 260);
+    context.font = '14px system-ui';
+    context.fillStyle = '#153247';
+    context.fillText(Math.round(max) + ' ms', 4, 24);
+    context.fillText('0 ms', 4, 234);
+    context.strokeStyle = '#bfd2df';
+    context.strokeRect(68, 20, 712, 210);
+    context.strokeStyle = '#007a75';
+    context.lineWidth = 3;
+    context.beginPath();
+    rows.forEach((row, index) => {
+      const x = 68 + 712 * (times[index] - times[0]) / span;
+      const y = 230 - 210 * row.value / max;
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+      if (rows.length === 1) context.arc(x, y, 3, 0, Math.PI * 2);
+    });
+    context.stroke();
+    context.fillText(new Date(times[0]).toISOString().slice(11, 19), 68, 252);
+    context.fillText(new Date(times.at(-1)).toISOString().slice(11, 19) + ' UTC', 675, 252);
+  } catch {
+    element('latest').textContent = 'Could not refresh readings';
+  }
+}
+function fillList(id, entries) {
+  element(id).replaceChildren(...entries.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+}
+async function refreshFleet() {
+  try {
+    const response = await fetch('/api/fleet', {cache: 'no-store'});
+    if (!response.ok) throw new Error('Fleet unavailable');
+    const {collector, metrics, incidents} = await response.json();
+    element('fleet').textContent = collector.state + (collector.last_seen ? ' · Last heartbeat ' + collector.last_seen : ' · No heartbeat');
+    fillList('signals', metrics.map(row => row.metric + ' · ' + row.value + ' · ' + row.state + ' · ' + row.reason));
+    fillList('incidents', incidents.map(row => row.event_at + ' · ' + row.metric + ' · ' + row.value +
+      (row.baseline === null ? '' : ' vs baseline ' + row.baseline) + ' · ' + row.reason + '. ' + row.action));
+  } catch {
+    element('fleet').textContent = 'Could not refresh collector status';
+  }
+}
+refresh();
+refreshFleet();
+setInterval(refresh, 2000);
+setInterval(refreshFleet, 2000);
+</script>
+</html>

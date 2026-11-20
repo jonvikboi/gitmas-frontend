@@ -1,0 +1,4 @@
+.env
+.gitmas-ca/
+__pycache__/
+.pytest_cache/

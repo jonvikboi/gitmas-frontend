@@ -1,0 +1,517 @@
+{
+  "source": "fixture-gateway.internal",
+  "private_note": "GITMAS_FAKE_SECRET_FOR_DEMO",
+  "failed_login_offsets": {
+    "primary": [
+      33,
+      34,
+      35,
+      36,
+      37
+    ]
+  },
+  "primary": [
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 188,
+      "cpu_pct": 84,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 5,
+      "reachable": 1,
+      "service_up": 0
+    },
+    {
+      "rtt_ms": 188,
+      "cpu_pct": 84,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 5,
+      "reachable": 1,
+      "service_up": 0
+    },
+    {
+      "rtt_ms": 188,
+      "cpu_pct": 84,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 5,
+      "reachable": 1,
+      "service_up": 0
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    }
+  ],
+  "second": [
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 25,
+      "cpu_pct": 23,
+      "memory_pct": 43,
+      "disk_pct": 35,
+      "bandwidth_bps": 211000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 26,
+      "cpu_pct": 24,
+      "memory_pct": 44,
+      "disk_pct": 35,
+      "bandwidth_bps": 212000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    },
+    {
+      "rtt_ms": 24,
+      "cpu_pct": 22,
+      "memory_pct": 42,
+      "disk_pct": 35,
+      "bandwidth_bps": 210000,
+      "packet_loss_pct": 0,
+      "reachable": 1,
+      "service_up": 1
+    }
+  ]
+}
