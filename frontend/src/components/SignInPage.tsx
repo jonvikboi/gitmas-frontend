@@ -17,7 +17,6 @@ export interface AuthBootstrap {
   companyErrorText: string;
 }
 
-type ActiveTab = 'demo' | 'company';
 type ServiceHealth = 'checking' | 'online' | 'degraded' | 'offline';
 
 const REMEMBER_USER_KEY = 'gitmas.remembered_username';
@@ -34,8 +33,7 @@ function revealStyle(step: number): CSSProperties {
 }
 
 export function SignInPage({ bootstrap }: { bootstrap: AuthBootstrap }) {
-  const [activeTab, setActiveTab] = useState<ActiveTab>(bootstrap.authMode);
-  const [hasSwitchedTab, setHasSwitchedTab] = useState(false);
+  const activeTab = bootstrap.authMode;
   const [username, setUsername] = useState<string>(() => {
     try {
       return window.localStorage.getItem(REMEMBER_USER_KEY) ?? '';
@@ -160,17 +158,6 @@ export function SignInPage({ bootstrap }: { bootstrap: AuthBootstrap }) {
     setSubmitting(false);
   };
 
-  const handleTabChange = (nextTab: ActiveTab) => {
-    if (nextTab !== activeTab) {
-      setHasSwitchedTab(true);
-      setActiveTab(nextTab);
-    }
-    setShowHelp(false);
-    if (!bootstrap.companyDenied || nextTab === 'demo') {
-      setErrorMessage('');
-    }
-  };
-
   const healthText =
     health === 'online'
       ? 'All monitoring services operational'
@@ -205,35 +192,7 @@ export function SignInPage({ bootstrap }: { bootstrap: AuthBootstrap }) {
               </p>
             </header>
 
-            <div
-              className="gs-segmented gs-reveal"
-              style={revealStyle(3)}
-              data-active={activeTab}
-              role="tablist"
-              aria-label="Authentication method"
-            >
-              <span className="gs-seg-thumb" aria-hidden="true" />
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'demo'}
-                className={`gs-seg-btn${activeTab === 'demo' ? ' is-active' : ''}`}
-                onClick={() => handleTabChange('demo')}
-              >
-                Local Access
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'company'}
-                className={`gs-seg-btn${activeTab === 'company' ? ' is-active' : ''}`}
-                onClick={() => handleTabChange('company')}
-              >
-                Corporate SSO
-              </button>
-            </div>
-
-            <div key={activeTab} className={`gs-tab-stage${hasSwitchedTab ? ' gs-no-stagger' : ''}`}>
+            <div className="gs-tab-stage">
               {activeTab === 'demo' ? (
                 <form id="login" className="gs-form" onSubmit={handleDemoSubmit} noValidate>
                   <div className="gs-input-group gs-reveal" style={revealStyle(4)}>
@@ -393,76 +352,20 @@ export function SignInPage({ bootstrap }: { bootstrap: AuthBootstrap }) {
                     </div>
                   )}
 
-                  <p className="gs-sso-copy">
-                    {bootstrap.authMode === 'company'
-                      ? 'Authenticate via the organization identity provider (OIDC + PKCE). Enterprise credentials are verified directly and never stored by this platform.'
-                      : 'Corporate SSO federation is currently inactive in this deployment. Configure Keycloak or Microsoft Entra ID in the environment to enable enterprise SSO.'}
-                  </p>
-
-                  {bootstrap.authMode === 'company' ? (
-                    <a
-                      className={`gs-primary-pill gs-glow-btn gs-link-pill${ssoRedirecting ? ' is-busy' : ''}`}
-                      href="/auth/company"
-                      onPointerMove={trackButtonGlow}
-                      onClick={() => setSsoRedirecting(true)}
-                    >
-                      <span className="gs-btn-inner">
-                        {ssoRedirecting ? 'Redirecting…' : bootstrap.ssoCta}
-                      </span>
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      className="gs-primary-pill gs-glow-btn"
-                      onPointerMove={trackButtonGlow}
-                      onClick={() => handleTabChange('demo')}
-                    >
-                      <span className="gs-btn-inner">Use Local Operator Access</span>
-                    </button>
-                  )}
+                  <p className="gs-sso-copy">Your organization’s sign-in service verifies your account.</p>
+                  <a
+                    className={`gs-primary-pill gs-glow-btn gs-link-pill${ssoRedirecting ? ' is-busy' : ''}`}
+                    href="/auth/company"
+                    onPointerMove={trackButtonGlow}
+                    onClick={() => setSsoRedirecting(true)}
+                  >
+                    <span className="gs-btn-inner">{ssoRedirecting ? 'Redirecting…' : bootstrap.ssoCta}</span>
+                  </a>
                 </div>
               )}
             </div>
 
-            <div className="gs-divider gs-reveal" style={revealStyle(8)} aria-hidden="true">
-              <span>OR</span>
-            </div>
-
             <div className="gs-secondary-stack gs-reveal" style={revealStyle(9)}>
-              {bootstrap.authMode === 'company' ? (
-                <a
-                  className="gs-dark-pill gs-glow-btn"
-                  href="/auth/company"
-                  onPointerMove={trackButtonGlow}
-                  onClick={() => setSsoRedirecting(true)}
-                >
-                  <span className="gs-btn-inner">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                      <path d="m9 12 2 2 4-4" />
-                    </svg>
-                    <span>{bootstrap.ssoCta}</span>
-                  </span>
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  className="gs-dark-pill gs-glow-btn"
-                  onPointerMove={trackButtonGlow}
-                  onClick={() => handleTabChange(activeTab === 'demo' ? 'company' : 'demo')}
-                >
-                  <span className="gs-btn-inner">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                      <path d="m9 12 2 2 4-4" />
-                    </svg>
-                    <span>
-                      {activeTab === 'demo' ? 'Sign in with Corporate SSO' : 'Sign in with Local Access'}
-                    </span>
-                  </span>
-                </button>
-              )}
-
               {isLocalHost ? (
                 <a
                   className="gs-outline-pill gs-glow-btn"
