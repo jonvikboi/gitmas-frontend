@@ -222,7 +222,7 @@ def persist(tenant, envelope, digest):
 @app.get("/")
 def dashboard(request: Request, credentials: HTTPBasicCredentials | None = Depends(basic)):
     if not operator_tenant(request, credentials):
-        return RedirectResponse("/login", status_code=303, headers={"Cache-Control": "no-store"})
+        return FileResponse("landing.html", headers={"Cache-Control": "no-store"})
     return FileResponse("dashboard.html", headers={"Cache-Control": "no-store"})
 
 
