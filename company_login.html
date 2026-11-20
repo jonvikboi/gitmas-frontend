@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | Gitmas</title>
   <link rel="stylesheet" href="/workspace.css">
+  <script src="/login.js" defer></script>
 </head>
-<body class="sign-in access-screen">
-  <main class="access-wrap">
-    <a class="brand access-brand" href="/"><span class="brand-icon" aria-hidden="true">G</span> Gitmas</a>
-    <section class="login-card access-card">
+<body class="sign-in access-screen gs-body">
+  <div id="root" data-auth-mode="company"></div>
+  <div id="sso-config" hidden>
+    <span id="sso-subtitle">Use your Microsoft work account.</span>
+    <span id="sso-cta">Sign in with Microsoft</span>
+    <span id="login-error" hidden>Sign-in could not be completed. Ask your workspace administrator to confirm your access.</span>
+  </div>
+  <noscript>
+    <main style="padding:2rem;color:#fff;font-family:system-ui,sans-serif">
       <h1>Sign in to your workspace</h1>
-      <p class="muted">Use your Microsoft work account.</p>
-      <p id="login-error" hidden class="form-error" role="alert">Sign-in could not be completed. Ask your workspace administrator to confirm your access.</p>
-      <a class="button primary company-sign-in" href="/auth/company">Sign in with Microsoft <span aria-hidden="true">→</span></a>
-    </section>
-    <p class="access-help">Need access? Contact your workspace administrator.</p>
-  </main>
+      <p><a href="/auth/company" style="color:#bdf2d0">Continue to company sign-in</a></p>
+    </main>
+  </noscript>
 </body>
 </html>

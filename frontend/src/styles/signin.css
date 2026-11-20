@@ -1,0 +1,886 @@
+.gs-body,
+body.sign-in.access-screen {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 0%, #162e27 0%, #0b1915 60%, #07110e 100%);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #132d26;
+  -webkit-font-smoothing: antialiased;
+  display: block;
+}
+
+.gs-viewport *,
+.gs-viewport *::before,
+.gs-viewport *::after {
+  box-sizing: border-box;
+}
+
+.gs-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Choreographed Entrance Keyframes ────────────────────────────────────── */
+@keyframes gs-frame-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.982);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gs-silk-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(1.045);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gs-element-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes gs-brand-pop {
+  0% {
+    transform: rotate(-18deg) scale(0.84);
+  }
+  65% {
+    transform: rotate(4deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes gs-capsule-float {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes gs-tab-in {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes gs-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gs-check-bounce {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.86);
+  }
+  75% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.gs-reveal {
+  opacity: 0;
+  animation: gs-element-rise 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(0.11s + var(--stagger, 0) * 0.055s);
+}
+
+.gs-tab-stage {
+  animation: gs-tab-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gs-tab-stage.gs-no-stagger .gs-reveal {
+  animation: none;
+  opacity: 1;
+}
+
+.gs-pop-in {
+  animation: gs-pop-in 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gs-viewport {
+  min-height: 100dvh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.75rem, 2.2vw, 1.75rem);
+}
+
+.gs-frame {
+  width: min(100%, 1160px);
+  min-height: min(740px, calc(100dvh - 3.5rem));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
+  border-radius: 28px;
+  overflow: hidden;
+  background: #04140f;
+  border: 1px solid rgba(189, 242, 208, 0.14);
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.55),
+    0 4px 18px rgba(0, 0, 0, 0.3);
+  animation: gs-frame-enter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── Left Form Pane ──────────────────────────────────────────────────────── */
+.gs-left-pane {
+  position: relative;
+  z-index: 2;
+  background:
+    radial-gradient(ellipse 90% 45% at 85% 96%, rgba(189, 242, 208, 0.34), transparent 62%),
+    linear-gradient(165deg, #ffffff 0%, #fafdfb 58%, #eef7f2 100%);
+  border-radius: 0 26px 26px 0;
+  display: grid;
+  place-items: center;
+  padding: clamp(2rem, 4.5vw, 3.25rem) clamp(1.5rem, 4vw, 3rem);
+  box-shadow: 12px 0 40px rgba(4, 20, 15, 0.28);
+}
+
+.gs-form-wrap {
+  width: min(100%, 348px);
+  display: flex;
+  flex-direction: column;
+}
+
+.gs-header {
+  margin-bottom: 1.5rem;
+}
+
+.gs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: #132d26;
+  margin-bottom: 1.45rem;
+}
+
+.gs-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #102b25;
+  color: #bdf2d0;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 16px rgba(16, 43, 37, 0.22);
+  animation: gs-brand-pop 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.gs-brand:hover .gs-brand-mark {
+  transform: rotate(12deg) scale(1.06);
+  box-shadow: 0 10px 22px rgba(20, 95, 73, 0.34);
+}
+
+.gs-brand-name {
+  font-size: 1.24rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #102b25;
+}
+
+.gs-title {
+  margin: 0 0 0.32rem;
+  font-size: 1.42rem;
+  font-weight: 640;
+  letter-spacing: -0.025em;
+  color: #132d26;
+  line-height: 1.2;
+}
+
+.gs-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #6b8179;
+  line-height: 1.45;
+}
+
+/* ── Segmented Toggle with Sliding Pill Indicator ────────────────────────── */
+.gs-segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid #d5e2db;
+  background: rgba(243, 248, 245, 0.9);
+  margin-bottom: 1.25rem;
+  isolation: isolate;
+}
+
+.gs-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1b7359 0%, #145f49 100%);
+  box-shadow:
+    0 6px 14px -4px rgba(20, 95, 73, 0.48),
+    inset 0 1px 0 rgba(189, 242, 208, 0.32);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.gs-segmented[data-active="company"] .gs-seg-thumb {
+  transform: translateX(100%);
+}
+
+.gs-seg-btn {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.56rem 0.9rem;
+  background: transparent;
+  color: #52655f;
+  font: inherit;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.gs-seg-btn:hover:not(.is-active) {
+  color: #132d26;
+}
+
+.gs-seg-btn.is-active {
+  color: #ffffff;
+}
+
+/* ── Pill Inputs ─────────────────────────────────────────────────────────── */
+.gs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.gs-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.gs-pill-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 2.9rem 0 1.2rem;
+  border-radius: 999px;
+  border: 1px solid #d2e0d9;
+  background: rgba(255, 255, 255, 0.88);
+  color: #132d26;
+  font: inherit;
+  font-size: 0.88rem;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.24s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.gs-pill-input::placeholder {
+  color: #849a92;
+}
+
+.gs-pill-input:hover {
+  border-color: #9ec0b0;
+}
+
+.gs-pill-input:focus {
+  outline: none;
+  border-color: #145f49;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 3.5px rgba(20, 95, 73, 0.14),
+    0 6px 18px -8px rgba(20, 95, 73, 0.22);
+}
+
+.gs-input-trailing {
+  position: absolute;
+  right: 0.95rem;
+  display: grid;
+  place-items: center;
+  color: #6e857d;
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.gs-input-group:focus-within .gs-input-trailing {
+  color: #145f49;
+}
+
+.gs-icon-btn {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  padding: 0.32rem;
+  right: 0.65rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+}
+
+.gs-icon-btn:hover {
+  color: #145f49;
+  background: rgba(20, 95, 73, 0.09);
+  transform: scale(1.06);
+}
+
+/* ── Options Row & Animated Tick-Mark Checkbox ───────────────────────────── */
+.gs-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.8rem;
+}
+
+.gs-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.54rem;
+  color: #52655f;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.18s ease;
+}
+
+.gs-remember:hover {
+  color: #132d26;
+}
+
+.gs-remember input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.gs-check-box {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid #b3c8be;
+  background: #ffffff;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition:
+    background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.24s ease;
+}
+
+.gs-remember:hover .gs-check-box {
+  border-color: #145f49;
+  box-shadow: 0 0 0 3px rgba(20, 95, 73, 0.1);
+}
+
+.gs-check-svg {
+  width: 13px;
+  height: 13px;
+  overflow: visible;
+}
+
+.gs-check-path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease;
+}
+
+.gs-remember input:checked + .gs-check-box {
+  border-color: #145f49;
+  background: linear-gradient(180deg, #1d7a5e 0%, #145f49 100%);
+  box-shadow:
+    0 3px 10px -2px rgba(20, 95, 73, 0.45),
+    inset 0 1px 0 rgba(189, 242, 208, 0.35);
+  animation: gs-check-bounce 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gs-remember input:checked + .gs-check-box .gs-check-path {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition-delay: 0.05s;
+}
+
+.gs-remember input:focus-visible + .gs-check-box {
+  outline: 2.5px solid #4aa58b;
+  outline-offset: 2px;
+}
+
+.gs-text-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #145f49;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.gs-text-link:hover {
+  color: #0d503c;
+  text-decoration: underline;
+}
+
+/* ── Inline Notes & Alerts ───────────────────────────────────────────────── */
+.gs-inline-note {
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  background: #ebf5ef;
+  border: 1px solid #cce3d6;
+  color: #1c4d3e;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.gs-error-banner {
+  padding: 0.7rem 0.95rem;
+  border-radius: 14px;
+  background: #fcebe9;
+  border: 1px solid #f2c4bf;
+  color: #8c2623;
+  font-size: 0.82rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
+
+/* ── Luminous Inner + Border Glow Pill Buttons ───────────────────────────── */
+.gs-glow-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  --mx: 50%;
+  --my: 50%;
+}
+
+.gs-btn-inner {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+/* Border illumination ring tracking cursor + full rim glow */
+.gs-glow-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.6px;
+  background: radial-gradient(
+    140px circle at var(--mx) var(--my),
+    var(--border-glow-hot, rgba(189, 242, 208, 0.98)) 0%,
+    var(--border-glow-mid, rgba(97, 232, 170, 0.55)) 48%,
+    var(--border-glow-soft, rgba(189, 242, 208, 0.25)) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Inner radial satin glow following cursor */
+.gs-glow-btn::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    135px circle at var(--mx) var(--my),
+    var(--inner-glow-hot, rgba(189, 242, 208, 0.36)) 0%,
+    var(--inner-glow-soft, rgba(97, 232, 170, 0.14)) 46%,
+    transparent 78%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.gs-glow-btn:hover:not(:disabled)::before,
+.gs-glow-btn:hover:not(:disabled)::after,
+.gs-glow-btn:focus-visible::before,
+.gs-glow-btn:focus-visible::after {
+  opacity: 1;
+}
+
+/* 1. Primary Emerald Login Pill */
+.gs-primary-pill {
+  width: 100%;
+  height: 46px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 76, 58, 0.9);
+  background: linear-gradient(180deg, #1b7359 0%, #145f49 100%);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 640;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  --border-glow-hot: rgba(235, 255, 245, 0.98);
+  --border-glow-mid: rgba(139, 235, 191, 0.8);
+  --border-glow-soft: rgba(139, 235, 191, 0.38);
+  --inner-glow-hot: rgba(189, 242, 208, 0.42);
+  --inner-glow-soft: rgba(97, 232, 170, 0.18);
+  box-shadow:
+    0 12px 24px -8px rgba(20, 95, 73, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s ease,
+    border-color 0.26s ease,
+    background 0.26s ease;
+}
+
+.gs-primary-pill:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1e7f63 0%, #135d47 100%);
+  border-color: rgba(132, 235, 189, 0.72);
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 0 0 1px rgba(132, 235, 189, 0.42),
+    0 0 24px rgba(56, 198, 141, 0.48),
+    0 14px 28px -8px rgba(20, 95, 73, 0.65),
+    inset 0 0 18px rgba(189, 242, 208, 0.34);
+}
+
+.gs-primary-pill:active:not(:disabled) {
+  transform: translateY(0) scale(0.992);
+}
+
+.gs-primary-pill:disabled,
+.gs-primary-pill.is-busy {
+  opacity: 0.72;
+  cursor: wait;
+  transform: none;
+}
+
+.gs-sso-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.gs-sso-copy {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: #52655f;
+}
+
+.gs-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 1.3rem 0;
+  color: #879d95;
+  font-size: 0.72rem;
+  font-weight: 620;
+  letter-spacing: 0.08em;
+}
+
+.gs-divider::before,
+.gs-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #dce6e0;
+}
+
+.gs-secondary-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+/* 2. Dark Pine SSO Pill */
+.gs-dark-pill,
+.gs-outline-pill {
+  width: 100%;
+  height: 45px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.24s ease,
+    border-color 0.24s ease,
+    box-shadow 0.26s ease;
+}
+
+.gs-dark-pill {
+  border: 1px solid #102b25;
+  background: #102b25;
+  color: #f4fbf7;
+  --border-glow-hot: rgba(189, 242, 208, 0.96);
+  --border-glow-mid: rgba(76, 224, 155, 0.72);
+  --border-glow-soft: rgba(76, 224, 155, 0.3);
+  --inner-glow-hot: rgba(97, 232, 170, 0.32);
+  --inner-glow-soft: rgba(45, 168, 122, 0.16);
+  box-shadow: 0 8px 18px -10px rgba(10, 32, 27, 0.6);
+}
+
+.gs-dark-pill:hover {
+  background: #11352d;
+  border-color: rgba(114, 232, 178, 0.65);
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 0 0 1px rgba(114, 232, 178, 0.35),
+    0 0 22px rgba(48, 194, 134, 0.36),
+    0 12px 24px -10px rgba(10, 32, 27, 0.72),
+    inset 0 0 18px rgba(114, 232, 178, 0.26);
+}
+
+.gs-dark-pill:active {
+  transform: translateY(0) scale(0.992);
+}
+
+/* 3. White Outlined Local Proof Pill */
+.gs-outline-pill {
+  border: 1px solid #d2e0d9;
+  background: #ffffff;
+  color: #132d26;
+  --border-glow-hot: rgba(20, 128, 94, 0.92);
+  --border-glow-mid: rgba(56, 178, 132, 0.62);
+  --border-glow-soft: rgba(116, 209, 168, 0.32);
+  --inner-glow-hot: rgba(116, 224, 177, 0.32);
+  --inner-glow-soft: rgba(20, 95, 73, 0.08);
+  box-shadow: 0 2px 8px -4px rgba(19, 45, 38, 0.08);
+}
+
+.gs-outline-pill:hover {
+  border-color: rgba(31, 138, 104, 0.7);
+  background: #f9fdfb;
+  transform: translateY(-1.5px);
+  box-shadow:
+    0 0 0 1px rgba(46, 176, 130, 0.28),
+    0 0 20px rgba(56, 196, 141, 0.28),
+    0 10px 20px -10px rgba(20, 95, 73, 0.24),
+    inset 0 0 16px rgba(132, 230, 186, 0.32);
+}
+
+.gs-outline-pill:active {
+  transform: translateY(0) scale(0.992);
+}
+
+/* ── Right Silk Artwork Pane ─────────────────────────────────────────────── */
+.gs-right-pane {
+  position: relative;
+  overflow: hidden;
+  background: #04140f;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1.75rem;
+  cursor: pointer;
+}
+
+.gs-silk-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: gs-silk-reveal 1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.gs-glass-capsule {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 440px);
+  padding: 0.9rem 1.5rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(229, 248, 237, 0.28) 0%,
+    rgba(189, 242, 208, 0.14) 100%
+  );
+  border: 1px solid rgba(215, 248, 230, 0.45);
+  box-shadow:
+    0 18px 40px rgba(3, 16, 12, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  text-align: center;
+  color: #f0fbf5;
+  pointer-events: none;
+  opacity: 0;
+  animation: gs-capsule-float 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.42s forwards;
+}
+
+.gs-glass-copy {
+  margin: 0;
+  font-size: 0.69rem;
+  line-height: 1.48;
+  color: rgba(242, 253, 247, 0.92);
+  text-shadow: 0 1px 2px rgba(4, 20, 15, 0.35);
+}
+
+.gs-glass-status {
+  margin: 0.42rem 0 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  font-size: 0.69rem;
+  font-weight: 640;
+  color: #d7f8e6;
+}
+
+.gs-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #9db8ad;
+}
+
+.gs-glass-status[data-state="online"] .gs-status-dot {
+  background: #61e8aa;
+  box-shadow: 0 0 0 3px rgba(97, 232, 170, 0.25);
+}
+
+.gs-glass-status[data-state="degraded"] .gs-status-dot {
+  background: #f5be4f;
+  box-shadow: 0 0 0 3px rgba(245, 190, 79, 0.25);
+}
+
+.gs-glass-status[data-state="offline"] .gs-status-dot {
+  background: #f2746d;
+  box-shadow: 0 0 0 3px rgba(242, 116, 109, 0.25);
+}
+
+/* ── Focus & Responsive ──────────────────────────────────────────────────── */
+.gs-viewport :focus-visible {
+  outline: 2.5px solid #4aa58b;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gs-frame,
+  .gs-reveal,
+  .gs-brand-mark,
+  .gs-silk-canvas,
+  .gs-glass-capsule,
+  .gs-tab-stage,
+  .gs-pop-in,
+  .gs-remember input:checked + .gs-check-box {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .gs-seg-thumb,
+  .gs-seg-btn,
+  .gs-pill-input,
+  .gs-primary-pill,
+  .gs-dark-pill,
+  .gs-outline-pill,
+  .gs-check-box,
+  .gs-check-path,
+  .gs-glow-btn::before,
+  .gs-glow-btn::after {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .gs-frame {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+    min-height: 0;
+  }
+
+  .gs-left-pane {
+    border-radius: 26px;
+    box-shadow: none;
+  }
+
+  .gs-right-pane {
+    min-height: 170px;
+    padding: 1.25rem;
+  }
+
+  .gs-glass-capsule {
+    border-radius: 20px;
+  }
+}
