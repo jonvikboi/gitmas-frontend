@@ -88,8 +88,12 @@ async function refreshFleet() {
     const {collector, metrics, incidents} = await response.json();
     element('fleet').textContent = collector.state + (collector.last_seen ? ' · Last heartbeat ' + collector.last_seen : ' · No heartbeat');
     fillList('signals', metrics.map(row => row.metric + ' · ' + row.value + ' · ' + row.state + ' · ' + row.reason));
-    fillList('incidents', incidents.map(row => row.event_at + ' · ' + row.metric + ' · ' + row.value +
-      (row.baseline === null ? '' : ' vs baseline ' + row.baseline) + ' · ' + row.reason + '. ' + row.action));
+    fillList('incidents', incidents.map(row => {
+      const evidence = row.evidence.map(item => item.metric + ' ' + item.value +
+        (item.baseline === null ? '' : ' vs baseline ' + item.baseline));
+      return row.event_at + ' · ' + row.title + ' · ' + row.reason +
+        ' Evidence: ' + evidence.join(', ') + '. ' + row.action;
+    }));
   } catch {
     element('fleet').textContent = 'Could not refresh collector status';
   }

@@ -5,7 +5,7 @@ import secrets
 from pathlib import Path
 from uuid import UUID
 
-from analysis_rules import ACTIONS, classify
+from analysis_rules import ACTIONS, classify, correlate
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -194,4 +194,4 @@ def fleet(tenant: str = Depends(operator)):
         if flagged:
             incidents.append({"source_id": source, **flagged[-1]})
     return {"collector": {"state": collector_state, "last_seen": last_seen, "age_seconds": age},
-            "metrics": metrics, "incidents": sorted(incidents, key=lambda item: item["event_at"], reverse=True)}
+            "metrics": metrics, "incidents": correlate(incidents)}

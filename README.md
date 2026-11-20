@@ -13,7 +13,7 @@ Run pwsh -File ./apply-phase3.ps1 with Docker Desktop running. The script builds
 - In replay mode the collector emits 25 fixture windows at startup. Run docker compose restart collector to replay a fresh set. PostgreSQL and SQLite use project-specific persistent volumes.
 - Use docker compose stop to stop the demo while preserving the data.
 
-The Phase 3 prototype includes a latency chart, nine signal summaries, independent 10-second collector heartbeats, and anomaly evidence with suggested checks. It uses a synthetic development fixture with stable baselines, a gateway slowdown, a service interruption, and failed sign-ins. The official organizer stream must still be mapped and tested.
+The Phase 3 prototype includes a latency chart, nine signal summaries, independent 10-second collector heartbeats, and grouped network incidents with evidence and suggested checks. It uses a synthetic development fixture with stable baselines, a gateway slowdown, a service interruption, and failed sign-ins. The official organizer stream must still be mapped and tested.
 
 For the second tenant, run docker compose --profile second-tenant up -d --build collector-second. Use a separate browser profile and sign in as operator-second with SECOND_OPERATOR_PASSWORD from .env. The credentials determine the tenant on the server, and PostgreSQL limits each transaction to that tenant. Basic authentication and the lightweight chart are demo choices.
 
@@ -45,3 +45,5 @@ The official organizer stream format and sample records are needed to replace th
 | Local privacy and tenant isolation | Receipt digests matched. The fake private data stayed in the collector fixture. The second tenant could neither list nor fetch the primary tenant's receipt. |
 
 The figures are local fixture measurements. Shared organizer-stream validation remains open.
+
+See [Phase 4 demo walkthrough](PHASE_4_DEMO.md) for the judge presentation and evidence.

@@ -44,3 +44,38 @@ def classify(metric, value, history):
     if unusual:
         return "Fair", baseline, "Outside the recent median and expected variation"
     return "Excellent", baseline, "Within the recent baseline"
+
+
+NETWORK_SIGNALS = {"rtt_ms", "tcp_connect_ms", "packet_loss_pct", "reachable", "service_up"}
+NETWORK_TRIGGERS = NETWORK_SIGNALS - {"service_up"}
+
+
+def correlate(alerts):
+    incidents = []
+    network_groups = {}
+    for alert in sorted(alerts, key=lambda item: item["event_at"]):
+        source = alert["source_id"]
+        metric = alert["metric"]
+        if metric in NETWORK_SIGNALS:
+            group = network_groups.get(source)
+            if group and (alert["event_at"] - group[0]["event_at"]).total_seconds() <= 30:
+                group.append(alert)
+                continue
+            group = [alert]
+            network_groups[source] = group
+            incidents.append(group)
+        else:
+            incidents.append([alert])
+
+    results = []
+    for evidence in incidents:
+        lead = next((item for item in evidence if item["metric"] in NETWORK_TRIGGERS), evidence[0])
+        related = len(evidence) > 1
+        results.append({
+            "event_at": evidence[-1]["event_at"],
+            "title": "Related network and availability signals" if related else lead["metric"],
+            "reason": "These signals share a source and occurred within 30 seconds." if related else lead["reason"],
+            "action": lead["action"],
+            "evidence": evidence,
+        })
+    return sorted(results, key=lambda item: item["event_at"], reverse=True)
