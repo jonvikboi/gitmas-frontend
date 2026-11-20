@@ -8,7 +8,7 @@ from time import monotonic
 from typing import Annotated, Literal
 from uuid import UUID
 
-from analysis_rules import ACTIONS, classify, correlate
+from analysis_rules import correlate, evaluate_signal
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -19,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 from contract import Envelope
 import company_auth
+from app_monitor import target_address
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -278,49 +279,97 @@ def fleet(tenant: str = Depends(operator)):
         now = cursor.fetchone()[0]
         cursor.execute("SELECT received_at FROM collector_health")
         heartbeat_row = cursor.fetchone()
+        cursor.execute("SELECT source_id, upstream_id, display_name FROM source_dependencies")
+        dependencies = cursor.fetchall()
+        upstream = {source: gateway for source, gateway, _ in dependencies}
+        source_names = {source: name for source, _, name in dependencies}
+        source_names.update({gateway: "Shared gateway" for gateway in upstream.values()})
         cursor.execute("""
-            SELECT source_id, metric, event_at, value FROM (
-              SELECT source_id, metric, event_at, value,
+            WITH primary_source AS (
+                SELECT source_id FROM observations WHERE metric <> 'docker_service_up'
+                AND NOT (source_id = ANY(%s))
+                ORDER BY event_at DESC, payload_id DESC LIMIT 1
+            )
+            SELECT source_id, metric, event_at, value, payload_id FROM (
+              SELECT source_id, metric, event_at, value, payload_id,
                 row_number() OVER (PARTITION BY source_id, metric ORDER BY event_at DESC, payload_id DESC) AS position
-              FROM observations WHERE event_at > now() - interval '10 minutes'
-                AND source_id = (
-                    SELECT source_id FROM observations ORDER BY event_at DESC, payload_id DESC LIMIT 1
-                )
-            ) AS recent WHERE position <= 45 ORDER BY event_at
-            """)
+              FROM observations WHERE (metric = 'docker_service_up' OR event_at > now() - interval '10 minutes')
+                AND (metric NOT IN ('app_up', 'app_http_ms') OR EXISTS (
+                    SELECT 1 FROM monitored_apps WHERE url IS NOT NULL AND observations.event_at >= updated_at
+                ))
+                AND (metric = 'docker_service_up' OR source_id = (SELECT source_id FROM primary_source)
+                    OR source_id IN (SELECT source_id FROM source_dependencies
+                                     WHERE upstream_id = (SELECT source_id FROM primary_source)))
+            ) AS recent WHERE position <= 120 ORDER BY event_at
+            """, (list(upstream),))
         groups = {}
-        for source, metric, event_at, value in cursor.fetchall():
-            groups.setdefault((source, metric), []).append((event_at, value))
+        for source, metric, event_at, value, payload_id in cursor.fetchall():
+            groups.setdefault((source, metric), []).append((event_at, value, payload_id))
     last_seen = heartbeat_row[0] if heartbeat_row else None
     age = (now - last_seen).total_seconds() if last_seen else None
     collector_state = "Poor" if age is None or age >= 50 else "Fair" if age >= 25 else "Excellent"
     metrics, incidents = [], []
     for (source, metric), observations in sorted(groups.items()):
-        flagged = []
-        evaluated = []
-        baseline_history = []
-        for event_at, value in observations:
-            state, baseline, reason = classify(metric, value, baseline_history[-30:])
-            evaluated.append((event_at, value, state, reason))
-            if state in ("Fair", "Poor"):
-                flagged.append({"event_at": event_at, "metric": metric, "value": value,
-                                "baseline": baseline, "reason": reason, "action": ACTIONS[metric]})
-            else:
-                baseline_history.append(value)
-        at, value, state, reason = evaluated[-1]
-        if (now - at).total_seconds() >= 15:
+        (at, value, state, reason), incident = evaluate_signal(metric, observations)
+        if metric != "docker_service_up" and (now - at).total_seconds() >= 15:
             state, reason = "Fair", "Metric data is stale"
-        metrics.append({"source_id": source, "metric": metric, "event_at": at,
+        metrics.append({"source_id": source, "source_name": source_names.get(source), "metric": metric, "event_at": at,
                         "value": value, "state": state, "reason": reason})
-        if flagged:
-            incidents.append({"source_id": source, **flagged[-1]})
+        if incident and (now - incident["event_at"]).total_seconds() < 600:
+            incidents.append({"source_id": source, "source_name": source_names.get(source), **incident})
     return {"collector": {"state": collector_state, "last_seen": last_seen, "age_seconds": age},
-            "metrics": metrics, "incidents": correlate(incidents)}
+            "metrics": metrics, "incidents": correlate(incidents, upstream)}
 
 
 class WorkspacePreferences(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     time_zone: Literal["local", "UTC", "Asia/Kolkata", "Europe/London", "America/New_York"]
+
+
+class MonitoredApp(BaseModel):
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None
+
+
+def monitor_settings(tenant):
+    with database() as conn, conn.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute("SELECT url FROM monitored_apps WHERE tenant = %s", (tenant,))
+        row = cursor.fetchone()
+    return {"url": row[0] if row else None}
+
+
+@app.get("/api/monitor")
+def monitored_app(tenant: str = Depends(operator)):
+    return monitor_settings(tenant)
+
+
+@app.get("/api/collector/monitor")
+def collector_monitor(request: Request):
+    return monitor_settings(authenticate_collector(request))
+
+
+@app.put("/api/monitor")
+def update_monitor(target: MonitoredApp, request: Request, tenant: str = Depends(operator)):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        if not member or member[2] != "admin":
+            raise HTTPException(403)
+    if request.headers.get("content-type", "").partition(";")[0] != "application/json":
+        raise HTTPException(415)
+    if target.url:
+        try:
+            target_address(target.url)
+        except ValueError:
+            raise HTTPException(422, "Enter a Windows laptop URL on the configured Wi-Fi network, on port 8787 ending in /health.") from None
+    with database() as conn, conn.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """INSERT INTO monitored_apps (tenant, url) VALUES (%s, %s)
+               ON CONFLICT (tenant) DO UPDATE SET url = EXCLUDED.url, updated_at = now()
+               WHERE monitored_apps.url IS DISTINCT FROM EXCLUDED.url""",
+            (tenant, target.url or None),
+        )
+    return {"url": target.url or None}
 
 
 @app.get("/api/workspace")
@@ -340,7 +389,10 @@ def workspace_preferences(request: Request, tenant: str = Depends(operator)):
         "account": member[1] if member else ("operator" if tenant == "demo" else "operator-second"),
         "role": member[2] if member else "admin",
         "manage_team": company_auth.mode() == "keycloak" and bool(member and member[2] == "admin"),
-        "local_proof_available": company_auth.mode() == "demo" and tenant == "demo",
+        "local_proof_available": tenant == "demo" and (
+            company_auth.mode() == "demo" or
+            (company_auth.mode() == "keycloak" and bool(member and member[2] == "admin"))
+        ),
     }
 
 

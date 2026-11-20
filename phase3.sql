@@ -46,4 +46,25 @@ CREATE TABLE IF NOT EXISTS company_login_flows (
 GRANT SELECT ON company_members TO gitmas_runtime;
 GRANT INSERT, UPDATE (display_name, role, active) ON company_members TO gitmas_runtime;
 GRANT SELECT, INSERT, DELETE ON company_sessions, company_login_flows TO gitmas_runtime;
+CREATE TABLE IF NOT EXISTS monitored_apps (
+    tenant text PRIMARY KEY,
+    url text,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE monitored_apps ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON monitored_apps;
+CREATE POLICY scope ON monitored_apps USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT, INSERT, UPDATE ON monitored_apps TO gitmas_runtime;
+CREATE TABLE IF NOT EXISTS source_dependencies (
+    tenant text NOT NULL,
+    source_id varchar(32) NOT NULL,
+    upstream_id varchar(32) NOT NULL,
+    display_name text NOT NULL,
+    PRIMARY KEY (tenant, source_id),
+    CHECK (source_id <> upstream_id)
+);
+ALTER TABLE source_dependencies ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON source_dependencies;
+CREATE POLICY scope ON source_dependencies USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT ON source_dependencies TO gitmas_runtime;
 COMMIT;

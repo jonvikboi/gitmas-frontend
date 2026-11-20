@@ -81,6 +81,10 @@ export function WorkspaceApp() {
   const [chartWindow, setChartWindow] = useState<15 | 30 | 60>(60);
 
   // Incidents filter
+  const [monitorUrl, setMonitorUrl] = useState('');
+  const [monitorStatus, setMonitorStatus] = useState('');
+  const [monitorReady, setMonitorReady] = useState(false);
+  const [monitorBusy, setMonitorBusy] = useState(false);
   const [incidentFilter, setIncidentFilter] = useState<'all' | 'network' | 'system' | 'sign-in'>('all');
 
   // Data sharing state
@@ -105,6 +109,13 @@ export function WorkspaceApp() {
   const [teamRole, setTeamRole] = useState<'viewer' | 'operator' | 'admin'>('viewer');
   const [teamBusy, setTeamBusy] = useState(false);
   const [teamStatus, setTeamStatus] = useState('');
+  const [focusTeam, setFocusTeam] = useState(false);
+  useEffect(() => {
+    if (focusTeam && activePage === 'settings') {
+      document.getElementById('team-heading')?.focus();
+      setFocusTeam(false);
+    }
+  }, [focusTeam, activePage]);
 
   const refreshLock = useRef(false);
   const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -309,6 +320,37 @@ export function WorkspaceApp() {
   };
 
   const collector = fleet?.collector ?? null;
+  useEffect(() => {
+    if (activePage !== 'systems') return;
+    let cancelled = false;
+    apiRequest<{url: string | null}>('/api/monitor').then(({ url }) => {
+      if (!cancelled) {
+        setMonitorUrl(url ?? '');
+        setMonitorReady(true);
+      }
+    }).catch(() => { if (!cancelled) setMonitorStatus('Could not load app monitoring.'); });
+    return () => { cancelled = true; };
+  }, [activePage]);
+
+  async function saveMonitor(event: FormEvent) {
+    event.preventDefault();
+    setMonitorBusy(true);
+    try {
+      const {url} = await apiRequest<{url: string | null}>('/api/monitor', {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: monitorUrl.trim() || null}),
+      });
+      setMonitorUrl(url ?? '');
+      setMonitorStatus(url ? 'Saved. Gitmas will check this app in live mode.' : 'App monitoring turned off.');
+    } catch (error) {
+      setMonitorStatus(error instanceof Error && error.message === '422'
+        ? 'Use a permitted private Windows app address ending in :8787/health.'
+        : 'Could not save app monitoring.');
+    } finally {
+      setMonitorBusy(false);
+    }
+  }
+
   const metrics = fleet?.metrics ?? [];
   const incidents = fleet?.incidents ?? [];
   const timeZone = preferences?.time_zone;
@@ -410,9 +452,11 @@ export function WorkspaceApp() {
 
   const connectionLabel = !collector
     ? 'Checking…'
+    : !collector.last_seen
+      ? 'Awaiting first check-in'
     : collector.state === 'Excellent'
       ? 'Connected'
-      : HEALTH_LABELS[collector.state];
+      : collector.state === 'Poor' ? 'Stopped checking in' : 'Check-in delayed';
 
   const accountInitials = (preferences?.account || 'OP')
     .split(/[\s._-]+/)
@@ -430,6 +474,7 @@ export function WorkspaceApp() {
         incidentCount={incidents.length}
         attentionCount={attentionCount}
         onNavigate={navigate}
+        onTeamAccess={preferences?.manage_team ? () => { setFocusTeam(true); navigate('settings'); } : undefined}
         onTrackGlow={trackGlow}
       />
 
@@ -804,19 +849,31 @@ export function WorkspaceApp() {
                     {filteredMetrics.map((row) => (
                       <article key={`${row.source_id}-${row.metric}`} className="gd-signal-tile">
                         <div className="gd-signal-top">
-                          <strong>{metricLabel(row.metric)}</strong>
+                          <strong>{row.source_name ? row.source_name + ' · ' : ''}{metricLabel(row.metric)}</strong>
                           <span className="gd-badge" data-state={row.state}>
-                            {HEALTH_LABELS[row.state]}
+                            {row.metric === 'docker_service_up' ? describeMetric(row.metric, row.value) : HEALTH_LABELS[row.state]}
                           </span>
                         </div>
                         <div className="gd-signal-val">{describeMetric(row.metric, row.value)}</div>
                         <p className="gd-signal-note">{REASONS[row.reason] ?? row.reason}</p>
                         <span className="gd-signal-time">
-                          {formatTime(row.event_at, timeZone, { timeStyle: 'medium' })}
+                          {row.metric === 'docker_service_up' ? 'Docker event · ' : ''}{formatTime(row.event_at, timeZone)}
                         </span>
                       </article>
                     ))}
                   </div>
+                </section>
+                <section className="gd-card">
+                  <h2>Monitored app</h2>
+                  {preferences?.role === 'admin' ? (
+                    <form className="gd-field-stack" onSubmit={saveMonitor}>
+                      <label htmlFor="app-monitor-url">App health address</label>
+                      <input id="app-monitor-url" type="url" value={monitorUrl}
+                             onChange={event => setMonitorUrl(event.target.value)} disabled={!monitorReady} />
+                      <button className="gd-cta-pill" type="submit" disabled={!monitorReady || monitorBusy}>Save app</button>
+                    </form>
+                  ) : <p className="gd-card-sub">{monitorUrl || 'No app configured.'}</p>}
+                  {monitorStatus && <p role="status">{monitorStatus}</p>}
                 </section>
               </div>
             )}
@@ -859,17 +916,18 @@ export function WorkspaceApp() {
                         <div className="gd-incident-head">
                           <div>
                             <h2>{incidentTitle(inc)}</h2>
-                            <p className="gd-card-sub">{formatTime(inc.event_at, timeZone)}</p>
+                            <p className="gd-card-sub">
+                              First observed {formatTime(inc.started_at ?? inc.event_at, timeZone)} · Confirmed {formatTime(inc.confirmed_at ?? inc.event_at, timeZone)}
+                            </p>
                           </div>
                           <span className="gd-badge" data-state="Fair">
-                            {inc.evidence.length > 1
-                              ? `${inc.evidence.length} correlated signals`
-                              : 'Single signal'}
+                            {inc.recovered_at ? 'Recovered ' + formatTime(inc.recovered_at, timeZone) : 'Open'}
                           </span>
                         </div>
 
                         <div className="gd-advice-box">
                           <strong>Recommended Action</strong>
+                          {inc.hypothesis && <p>{inc.hypothesis}</p>}
                           <p>{incidentAdvice(inc)}</p>
                         </div>
 
@@ -881,23 +939,27 @@ export function WorkspaceApp() {
                           </summary>
                           {inc.evidence.length > 1 && (
                             <p className="gd-card-sub">
-                              These readings came from the same monitored source within 30 seconds.
+                              {inc.reason}
                             </p>
                           )}
                           <ul className="gd-row-list">
                             {inc.evidence.map((ev) => (
                               <li key={`${ev.source_id}-${ev.metric}-${ev.event_at}`}>
                                 <div>
-                                  <strong>{metricLabel(ev.metric)}</strong>
+                                  <strong>{ev.source_name ? ev.source_name + ' · ' : ''}{metricLabel(ev.metric)}</strong>
                                   <span className="gd-row-note">
-                                    {ev.baseline === null
-                                      ? (REASONS[ev.reason] ?? ev.reason)
-                                      : `Usually around ${describeMetric(ev.metric, ev.baseline)}`}
+                                    {ev.expected_range
+                                      ? 'Expected range ' + ev.expected_range.map(value => describeMetric(ev.metric, value)).join(' to ')
+                                      : (REASONS[ev.reason] ?? ev.reason)}
+                                    {' · ' + formatTime(ev.event_at, timeZone)}
                                   </span>
                                 </div>
-                                <span className="gd-measurement">
-                                  {describeMetric(ev.metric, ev.value)}
-                                </span>
+                                <span className="gd-measurement">{describeMetric(ev.metric, ev.value)}</span>
+                                {ev.payload_id && <button className="gd-ghost-pill" onClick={() => {
+                                  navigate('sharing');
+                                  setReportInput(ev.payload_id!);
+                                  void openReport(ev.payload_id!);
+                                }}>View source report</button>}
                               </li>
                             ))}
                           </ul>
@@ -1113,7 +1175,7 @@ export function WorkspaceApp() {
 
                   {preferences?.manage_team && (
                     <section className="gd-card">
-                      <h2>Team Access Provisioning</h2>
+                      <h2 id="team-heading" tabIndex={-1}>Team access</h2>
                       <p className="gd-card-sub">
                         Provision tenant access using the directory subject UUID issued by the identity provider.
                       </p>

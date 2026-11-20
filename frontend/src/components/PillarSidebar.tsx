@@ -8,6 +8,7 @@ interface PillarSidebarProps {
   incidentCount: number;
   attentionCount: number;
   onNavigate: (page: PageId) => void;
+  onTeamAccess?: () => void;
   onTrackGlow: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
@@ -74,6 +75,7 @@ export function PillarSidebar({
   incidentCount,
   attentionCount,
   onNavigate,
+  onTeamAccess,
   onTrackGlow,
 }: PillarSidebarProps) {
   return (
@@ -201,6 +203,11 @@ export function PillarSidebar({
               </a>
             );
           })}
+          {onTeamAccess && (
+            <button type="button" className="gd-nav-link" onClick={onTeamAccess}>
+              <span className="gd-nav-label">Team access</span>
+            </button>
+          )}
         </nav>
 
         <div className="gd-pillar-foot">

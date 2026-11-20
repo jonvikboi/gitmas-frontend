@@ -4,7 +4,7 @@
 
 Live mode is the default. The collector samples CPU and memory visible inside Docker's Linux environment, the collector volume's disk usage, and the collector's network interface counters every two seconds. It measures TCP connection time to Caddy and checks SaaS health through HTTPS. These measurements describe the Docker environment and the ingest path. The collector does not have access to Windows-wide utilization, packet-loss telemetry, or real sign-in audit logs in this setup.
 
-To run the synthetic scenarios, set COLLECTOR_MODE=replay in .env and run the startup command below. Set it back to live and rerun to resume live samples. The dashboard selects the newest source's chart and signals when modes change. The synthetic privacy example remains available locally in either mode.
+Keep COLLECTOR_MODE=live in .env. To run the synthetic scenarios, use `.\start-ai-replay.ps1` and leave its terminal open. It switches to replay temporarily and restores live collection after 60 seconds. The dashboard selects the newest source's chart and signals when modes change. The synthetic privacy example remains available locally in either mode.
 
 Run pwsh -File ./apply-phase3.ps1 with Docker Desktop running. The script builds the services, creates local credentials in the ignored .env file, and copies the public Caddy CA certificate so the collector can validate HTTPS.
 
@@ -20,6 +20,22 @@ For the second tenant, run docker compose --profile second-tenant up -d --build 
 A collector becomes Fair 25 seconds after its last heartbeat and Poor at 50 seconds. Signal data becomes Fair when over 15 seconds old. New signals show Good while the baseline warms up. Healthy signals show Excellent.
 
 ## Operator workspace
+
+### Monitor an app on a Windows laptop
+
+Connect both laptops to the same private Wi-Fi. On the laptop to monitor, keep Start-Windows-App.cmd and windows-health-app.ps1 in the same folder and double-click Start-Windows-App.cmd. The launcher finds the Wi-Fi address, prints the URL, and copies it to the clipboard. Keep the window open and paste the URL into Gitmas.
+
+If automatic detection cannot find the Wi-Fi address, use ipconfig and run the script with the address explicitly:
+
+```powershell
+powershell -File .\windows-health-app.ps1 -BindAddress <that-laptop-Wi-Fi-IPv4>
+```
+
+If Windows Firewall blocks access, allow inbound TCP port 8787 on the Private profile for your local subnet using your organization's normal firewall controls.
+
+On the Gitmas host, set MONITOR_LAN_CIDR in .env to the approved Wi-Fi subnet. For Windows Docker Desktop, generate a local MONITOR_RELAY_TOKEN, keep it in .env, and start the loopback relay with python windows_probe_relay.py. The relay lets Docker use Windows networking when its virtual network overlaps with the Wi-Fi subnet. Restart or rebuild the Gitmas services after changing these values. Keep the collector in live mode.
+
+As a Gitmas admin, open **Systems → Monitored app** and paste the printed address. Only plain HTTP to a numeric private IPv4 address in the configured subnet, on port 8787 and path /health, is accepted. The probe follows no redirects. Gitmas sends app availability and response time in telemetry. The URL is held in the workspace's monitoring settings. You can clear the field and save to stop monitoring the app.
 
 ### Local company sign-in with Keycloak
 
@@ -56,9 +72,31 @@ Apply the database migration with pwsh -File ./apply-phase3.ps1. Run the followi
 
 Admins can update workspace preferences. Operators and viewers have read access to the current workspace screens. Membership is checked on protected requests, and revocation removes active Gitmas sessions. Grant and revoke are deployment administrator commands. AUTH_MODE=demo enables the local demo accounts for development.
 
-Use Overview for a quick health check, Systems for the latest readings, Incidents to see what changed and what to check, and Data sharing to inspect received reports. Report details show stored measurements and an independent verification code. The local proof panel shows the exact original message. The local proof link is available only in the primary demo workspace on the local host.
+Use Overview for a quick health check and Systems for the latest readings and check-in status. Incident evidence links to its original report in Data sharing. Each received report shows stored measurements and a verification code. The local proof panel shows the exact outgoing message and its delivery status. On localhost, the primary demo workspace can open that panel from Data sharing. In Keycloak mode, the shortcut is limited to that workspace's admins.
 
 Settings writes the workspace display name and time display to PostgreSQL. Each workspace has its own settings and received reports. Run the startup command after pulling updates so it applies the settings migration.
+
+## Use actual Docker lifecycle events
+
+## Test incident detection and recovery
+
+Run `python -m unittest -v test_analysis_rules` for normal readings, short and spaced spikes, sustained changes, recovery, immediate Docker events, and separation of unrelated faults.
+
+To see the same behavior in Gitmas, apply the database migration with `pwsh -File ./apply-phase3.ps1`, then run `pwsh -File ./start-ai-replay.ps1` and open **Incidents**. The fixture produces a brief latency spike, then a longer gateway fault with two dependent app slowdowns. The sign-in burst stays separate. Open the network incident to see the expected ranges, source reports, and recovery time. Switch back to live collection with the live-mode instructions above.
+
+Noisy signals require three unusual readings within the expected cadence and three normal readings for recovery. Explicit service stops remain immediate. Incident history is calculated from recent observations, with one recent episode per signal. The dependency map is configured per workspace. The sample map applies only to the replay gateway and its two sample apps.
+
+## Use actual Docker lifecycle events
+
+From the Gitmas folder on the Windows Docker host, run `.\start-docker-events.ps1` to start the relay in the background. Run it again after signing back into Windows. It creates a labeled, isolated test container if needed and listens for its Docker start and exit events. Logs are in .gitmas-logs. Then use:
+
+```powershell
+docker start gitmas-event-demo
+docker stop -t 1 gitmas-event-demo
+docker start gitmas-event-demo
+```
+
+In Gitmas, **Systems** shows the last reported container state and **Incidents** shows a stop with a link to its source report. The collector preserves Docker's event time and sends only the approved running or stopped state and a pseudonymous source ID. The raw Docker event and container name stay local. The relay uses the host's Docker CLI and sends to the loopback collector endpoint, so the collector container needs no Docker socket. Docker's retained events are bounded, so keep the relay running for live coverage.
 
 ## Demonstrate outage recovery
 

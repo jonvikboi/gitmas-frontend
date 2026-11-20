@@ -9,6 +9,7 @@ export interface CollectorStatus {
 
 export interface MetricSummary {
   source_id: string;
+  source_name?: string | null;
   metric: string;
   event_at: string;
   value: number;
@@ -18,15 +19,23 @@ export interface MetricSummary {
 
 export interface IncidentEvidence {
   source_id: string;
+  source_name?: string | null;
   event_at: string;
   metric: string;
   value: number;
   baseline: number | null;
+  expected_range?: [number, number] | null;
+  payload_id?: string;
   reason: string;
   action: string;
 }
 
 export interface IncidentItem {
+  started_at?: string;
+  confirmed_at?: string;
+  recovered_at?: string | null;
+  hypothesis?: string | null;
+  lead_metric?: string;
   event_at: string;
   title: string;
   reason: string;
@@ -93,6 +102,9 @@ export const LABELS: Record<string, string> = {
   packet_loss_pct: 'Data lost in transit',
   reachable: 'Network connection',
   service_up: 'Service availability',
+  docker_service_up: 'Docker container',
+  app_up: 'App availability',
+  app_http_ms: 'App response time',
   auth_failures_30s: 'Failed sign-ins',
 };
 
@@ -132,6 +144,9 @@ export const NETWORK_METRICS = new Set([
   'packet_loss_pct',
   'reachable',
   'service_up',
+  'docker_service_up',
+  'app_up',
+  'app_http_ms',
 ]);
 
 const numFmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -142,7 +157,8 @@ export function metricLabel(metric: string): string {
 
 export function describeMetric(metric: string, value: number): string {
   if (metric === 'reachable') return value ? 'Connected' : 'Unreachable';
-  if (metric === 'service_up') return value ? 'Responding' : 'No response';
+  if (metric === 'docker_service_up') return value ? 'Running' : 'Stopped';
+  if (metric === 'service_up' || metric === 'app_up') return value ? 'Responding' : 'No response';
   if (metric === 'bandwidth_bps') {
     return value >= 1e6 ? `${numFmt.format(value / 1e6)} Mb/s` : `${numFmt.format(value / 1e3)} kb/s`;
   }
@@ -171,12 +187,15 @@ export function incidentTitle(incident: IncidentItem): string {
   const firstMetric = incident.evidence[0]?.metric ?? '';
   if (incidentCategory(incident) === 'sign-in') return 'Several sign-ins failed';
   if (incident.evidence.length > 1) return 'Related network and service issues';
+  if (firstMetric === 'docker_service_up') return 'A Docker container stopped';
+  if (firstMetric === 'app_up') return 'The monitored app stopped responding';
   if (firstMetric === 'service_up') return 'A service stopped responding';
   if (firstMetric === 'reachable') return 'A system could not be reached';
   return `${metricLabel(firstMetric)} changed unexpectedly`;
 }
 
 export function incidentAdvice(incident: IncidentItem): string {
+  if (incident.lead_metric) return ACTIONS[incident.lead_metric] ?? incident.action;
   const lead =
     incident.evidence.find(
       (item) => NETWORK_METRICS.has(item.metric) && item.metric !== 'service_up',

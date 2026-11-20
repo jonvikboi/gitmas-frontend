@@ -19,6 +19,7 @@ services:
     command: ["uvicorn", "backend:app", "--host", "0.0.0.0", "--no-access-log"]
     environment:
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD}
+      MONITOR_LAN_CIDR: ${MONITOR_LAN_CIDR:-}
       AUTH_MODE: ${AUTH_MODE:-demo}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-}
       ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
@@ -52,6 +53,8 @@ services:
     environment:
       COLLECTOR_TOKEN: ${COLLECTOR_TOKEN}
       SOURCE_KEY: ${SOURCE_KEY}
+      MONITOR_LAN_CIDR: ${MONITOR_LAN_CIDR:-}
+      MONITOR_RELAY_TOKEN: ${MONITOR_RELAY_TOKEN:-}
       COLLECTOR_MODE: ${COLLECTOR_MODE:-live}
     ports:
       - "127.0.0.1:8091:8000"
@@ -68,6 +71,8 @@ services:
     environment:
       COLLECTOR_TOKEN: ${SECOND_COLLECTOR_TOKEN:-}
       SOURCE_KEY: ${SECOND_SOURCE_KEY:-}
+      MONITOR_LAN_CIDR: ${MONITOR_LAN_CIDR:-}
+      MONITOR_RELAY_TOKEN: ${MONITOR_RELAY_TOKEN:-}
       FIXTURE_VARIANT: second
       COLLECTOR_MODE: ${COLLECTOR_MODE:-live}
     volumes:

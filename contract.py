@@ -25,7 +25,7 @@ class Reading(BaseModel):
         maximum, _ = METRICS[self.metric]
         if maximum is not None and self.value > maximum:
             raise ValueError("Metric above allowed range")
-        if self.metric in ("reachable", "service_up", "auth_failures_30s") and not self.value.is_integer():
+        if self.metric in ("reachable", "service_up", "app_up", "docker_service_up", "auth_failures_30s") and not self.value.is_integer():
             raise ValueError("Expected a whole number")
         return self
 
