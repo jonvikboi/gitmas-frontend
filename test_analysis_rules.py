@@ -49,7 +49,18 @@ class DetectionTests(unittest.TestCase):
         alerts.append(dict(sign_in, source_id="orders"))
         groups = correlate(alerts, {"orders": "gateway", "inventory": "gateway"})
         self.assertEqual(sorted(len(group["evidence"]) for group in groups), [1, 1, 3])
-        self.assertTrue(next(group for group in groups if len(group["evidence"]) == 3)["hypothesis"])
+        grouped = next(group for group in groups if len(group["evidence"]) == 3)
+        self.assertTrue(grouped["hypothesis"])
+        self.assertTrue(grouped["policy_check"])
+        self.assertTrue(grouped["rollback_plan"])
+        self.assertTrue(grouped["incident_key"])
+
+    def test_configurable_thresholds_override_defaults(self):
+        baseline = [23, 24, 25] * 6
+        self.assertEqual(classify("rtt_ms", 50, baseline, {"rtt_ms": 100})[0], "Excellent")
+        self.assertEqual(classify("rtt_ms", 50, baseline, {"rtt_ms": 10})[0], "Fair")
+        self.assertEqual(classify("auth_failures_30s", 3, [], {"auth_failures_30s": 3})[0], "Fair")
+        self.assertEqual(classify("auth_failures_30s", 3, [], {"auth_failures_30s": 10})[0], "Excellent")
 
 
 if __name__ == "__main__":

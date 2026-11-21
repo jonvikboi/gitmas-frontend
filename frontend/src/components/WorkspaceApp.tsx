@@ -20,9 +20,11 @@ import {
   type FleetResponse,
   type PageId,
   type ReadingPoint,
+  type RemediationAuditItem,
   type SharedReportDetail,
   type SharedReportItem,
   type TeamMemberItem,
+  type ThresholdConfig,
   type WorkspacePreferences,
 } from '../types/workspace';
 import { HealthDonutChart } from './HealthDonutChart';
@@ -101,6 +103,16 @@ export function WorkspaceApp() {
   const [wsTzInput, setWsTzInput] = useState<WorkspacePreferences['time_zone']>('local');
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [saveStatus, setSaveStatus] = useState('');
+
+  // Thresholds state
+  const [thresholds, setThresholds] = useState<ThresholdConfig | null>(null);
+  const [savingThresholds, setSavingThresholds] = useState(false);
+  const [thresholdStatus, setThresholdStatus] = useState('');
+
+  // Remediation simulation & audit trail state
+  const [remediations, setRemediations] = useState<RemediationAuditItem[]>([]);
+  const [remediationBusy, setRemediationBusy] = useState<string | null>(null);
+  const [remediationStatus, setRemediationStatus] = useState('');
 
   // Team access state
   const [teamMembers, setTeamMembers] = useState<TeamMemberItem[]>([]);
@@ -227,10 +239,98 @@ export function WorkspaceApp() {
     return () => window.clearInterval(timer);
   }, [activePage, loadPreferences, refreshTelemetry]);
 
+  const refreshRemediations = useCallback(async () => {
+    try {
+      const items = await apiRequest<RemediationAuditItem[]>('/api/remediations');
+      setRemediations(items);
+    } catch {
+      // Keep previous audit list on transient failure
+    }
+  }, []);
+
+  const loadThresholds = useCallback(async () => {
+    try {
+      const data = await apiRequest<ThresholdConfig>('/api/thresholds');
+      setThresholds(data);
+    } catch {
+      setThresholdStatus('Could not load health thresholds.');
+    }
+  }, []);
+
   useEffect(() => {
     if (activePage === 'sharing') refreshReports();
-    if (activePage === 'settings' && preferences?.manage_team) refreshTeam();
-  }, [activePage, preferences?.manage_team, refreshReports, refreshTeam]);
+    if (activePage === 'incidents') refreshRemediations();
+    if (activePage === 'settings') {
+      loadThresholds();
+      if (preferences?.manage_team) refreshTeam();
+    }
+  }, [activePage, preferences?.manage_team, refreshReports, refreshTeam, refreshRemediations, loadThresholds]);
+
+  const handleSaveThresholds = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!thresholds || savingThresholds) return;
+    setSavingThresholds(true);
+    setThresholdStatus('Saving thresholds…');
+    try {
+      const saved = await apiRequest<ThresholdConfig>('/api/thresholds', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(thresholds),
+      });
+      setThresholds(saved);
+      setThresholdStatus('Thresholds saved and applied to live evaluation.');
+      void refreshTelemetry();
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      setThresholdStatus(
+        code === '422'
+          ? 'Check values: Collector Poor timeout must exceed Fair timeout.'
+          : 'Could not save thresholds.',
+      );
+    } finally {
+      setSavingThresholds(false);
+    }
+  };
+
+  const handleApproveRemediation = async (inc: FleetResponse['incidents'][number]) => {
+    const key = inc.incident_key ?? `${inc.lead_metric ?? inc.evidence[0]?.metric ?? 'rtt_ms'}:${inc.event_at}`;
+    const metric = inc.lead_metric ?? inc.evidence[0]?.metric ?? 'rtt_ms';
+    setRemediationBusy(key);
+    setRemediationStatus('');
+    try {
+      await apiRequest<RemediationAuditItem>('/api/remediations/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          incident_key: key,
+          metric,
+          action_title: inc.remediation_title ?? null,
+        }),
+      });
+      setRemediationStatus('Simulated remediation approved and logged to audit trail.');
+      await refreshRemediations();
+    } catch {
+      setRemediationStatus('Could not approve remediation simulation.');
+    } finally {
+      setRemediationBusy(null);
+    }
+  };
+
+  const handleRollbackRemediation = async (auditId: string) => {
+    setRemediationBusy(auditId);
+    setRemediationStatus('');
+    try {
+      await apiRequest<RemediationAuditItem>(`/api/remediations/${auditId}/rollback`, {
+        method: 'POST',
+      });
+      setRemediationStatus('Simulated remediation rolled back and recorded in audit trail.');
+      await refreshRemediations();
+    } catch {
+      setRemediationStatus('Could not roll back remediation.');
+    } finally {
+      setRemediationBusy(null);
+    }
+  };
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -827,6 +927,13 @@ export function WorkspaceApp() {
                         ? `Last collector heartbeat received ${formatTime(collector.last_seen, timeZone)}`
                         : 'No collector heartbeat has been received yet.'}
                     </p>
+                    <p className="gd-card-sub" style={{ marginTop: '0.35rem' }}>
+                      Agent v{collector?.version ?? '1.0.0'}
+                      {' · '}Config: <strong>{collector?.config_status ?? 'ready'}</strong>
+                      {collector?.cpu_pct != null && ` · Collector CPU: ${collector.cpu_pct.toFixed(1)}%`}
+                      {collector?.memory_pct != null && ` · Memory: ${collector.memory_pct.toFixed(1)}%`}
+                      {collector?.region && ` · Region: ${collector.region}`}
+                    </p>
                   </div>
                   <span className="gd-badge gd-badge-lg" data-state={collector?.state ?? 'Good'}>
                     {connectionLabel}
@@ -856,6 +963,17 @@ export function WorkspaceApp() {
                         </div>
                         <div className="gd-signal-val">{describeMetric(row.metric, row.value)}</div>
                         <p className="gd-signal-note">{REASONS[row.reason] ?? row.reason}</p>
+                        {row.aiops && (
+                          <p className="gd-signal-note" style={{ opacity: 0.9, fontSize: '0.78rem' }}>
+                            {row.aiops.mode === 'statistical'
+                              ? row.aiops.calibrated && row.aiops.baseline !== null && row.aiops.expected_range
+                                ? `AIOps · Baseline ${describeMetric(row.metric, row.aiops.baseline)} · Range ${describeMetric(row.metric, row.aiops.expected_range[0])}–${describeMetric(row.metric, row.aiops.expected_range[1])} · Score ${row.aiops.z_score ?? 0}σ / ${row.aiops.z_threshold}σ`
+                                : `AIOps · Learning baseline (${row.aiops.samples}/${row.aiops.warmup_target} windows)`
+                              : row.aiops.mode === 'security_rate'
+                                ? 'AIOps · Rolling 30s local security counter'
+                                : 'AIOps · Immediate deterministic availability rule'}
+                          </p>
+                        )}
                         <span className="gd-signal-time">
                           {row.metric === 'docker_service_up' ? 'Docker event · ' : ''}{formatTime(row.event_at, timeZone)}
                         </span>
@@ -875,12 +993,130 @@ export function WorkspaceApp() {
                   ) : <p className="gd-card-sub">{monitorUrl || 'No app configured.'}</p>}
                   {monitorStatus && <p role="status">{monitorStatus}</p>}
                 </section>
+
+                <section className="gd-card">
+                  <div className="gd-card-head">
+                    <div>
+                      <h2>Health State Transition History (UTC)</h2>
+                      <p className="gd-card-sub">
+                        Every collector and signal health state change recorded with UTC timestamp and reason.
+                      </p>
+                    </div>
+                  </div>
+                  {!(fleet?.transitions && fleet.transitions.length > 0) ? (
+                    <p className="gd-card-sub">No state transitions recorded yet.</p>
+                  ) : (
+                    <ul className="gd-row-list">
+                      {fleet.transitions.map((tr) => (
+                        <li key={tr.id}>
+                          <div>
+                            <strong>{tr.entity}</strong>
+                            <span className="gd-row-note">
+                              {tr.previous_state ? `${tr.previous_state} → ${tr.new_state}` : `Initialized as ${tr.new_state}`}
+                              {' · '}{tr.reason}
+                            </span>
+                          </div>
+                          <span className="gd-badge" data-state={tr.new_state}>
+                            {tr.new_state}
+                          </span>
+                          <span className="gd-signal-time">
+                            {new Date(tr.transitioned_at).toISOString().replace('.000Z', 'Z')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </div>
             )}
 
             {/* ── INCIDENTS VIEW ────────────────────────────────────────── */}
             {activePage === 'incidents' && (
               <div className="gd-stack">
+                {fleet?.aiops && (
+                  <section className="gd-card">
+                    <div className="gd-card-head">
+                      <div>
+                        <h2>AIOps Intelligence Engine</h2>
+                        <p className="gd-card-sub">
+                          {fleet.aiops.engine} · No black-box hallucinations — every anomaly is mathematically traceable to live metadata.
+                        </p>
+                      </div>
+                      <span
+                        className="gd-badge"
+                        data-state={fleet.aiops.active_anomalies > 0 ? 'Fair' : 'Excellent'}
+                      >
+                        {fleet.aiops.active_anomalies > 0
+                          ? `${fleet.aiops.active_anomalies} Active Anomaly`
+                          : 'Active · All Nominal'}
+                      </span>
+                    </div>
+                    <div className="gd-signal-grid" style={{ marginTop: '0.75rem' }}>
+                      <article className="gd-signal-tile">
+                        <div className="gd-signal-top"><strong>Learned Baselines</strong></div>
+                        <div className="gd-signal-val">
+                          {fleet.aiops.calibrated_signals} / {fleet.aiops.statistical_signals}
+                        </div>
+                        <p className="gd-signal-note">
+                          Rolling {fleet.aiops.window_size}-window Median/MAD ({fleet.aiops.warmup_samples} warmup)
+                        </p>
+                      </article>
+                      <article className="gd-signal-tile">
+                        <div className="gd-signal-top"><strong>Anomaly Sensitivity</strong></div>
+                        <div className="gd-signal-val">&gt; {fleet.aiops.z_threshold}σ</div>
+                        <p className="gd-signal-note">
+                          Noise filter: {fleet.aiops.confirmation_readings} sustained readings required
+                        </p>
+                      </article>
+                      <article className="gd-signal-tile">
+                        <div className="gd-signal-top"><strong>Event Correlation</strong></div>
+                        <div className="gd-signal-val">{fleet.aiops.correlation_window_s}s Window</div>
+                        <p className="gd-signal-note">
+                          Groups related &amp; dependent signals into one root-cause incident
+                        </p>
+                      </article>
+                      <article className="gd-signal-tile">
+                        <div className="gd-signal-top"><strong>Correlated Incidents</strong></div>
+                        <div className="gd-signal-val">{fleet.aiops.correlated_incidents}</div>
+                        <p className="gd-signal-note">
+                          {fleet.aiops.grouped_evidence > 0
+                            ? `${fleet.aiops.grouped_evidence} alerts merged via correlation`
+                            : 'Watching live signals in real time'}
+                        </p>
+                      </article>
+                    </div>
+                    {metrics.some((m) => m.aiops?.mode === 'statistical') && (
+                      <details className="gd-details" open style={{ marginTop: '0.75rem' }}>
+                        <summary>Live Signal Baseline &amp; Deviation Scores (Real-Time AIOps Math)</summary>
+                        <ul className="gd-row-list">
+                          {metrics
+                            .filter((m) => m.aiops?.mode === 'statistical')
+                            .map((m) => (
+                              <li key={`aiops-${m.source_id}-${m.metric}`}>
+                                <div>
+                                  <strong>{m.source_name ? m.source_name + ' · ' : ''}{metricLabel(m.metric)}</strong>
+                                  <span className="gd-row-note">
+                                    {m.aiops?.calibrated && m.aiops.baseline !== null && m.aiops.expected_range
+                                      ? `Median baseline ${describeMetric(m.metric, m.aiops.baseline)} · Expected ${describeMetric(m.metric, m.aiops.expected_range[0])} to ${describeMetric(m.metric, m.aiops.expected_range[1])}`
+                                      : `Warming up baseline (${m.aiops?.samples ?? 0}/${m.aiops?.warmup_target ?? 15} samples)`}
+                                  </span>
+                                </div>
+                                <span className="gd-measurement">
+                                  {describeMetric(m.metric, m.value)}
+                                </span>
+                                <span className="gd-badge" data-state={m.state}>
+                                  {m.aiops?.calibrated && m.aiops.z_score !== null
+                                    ? `${m.aiops.z_score}σ / ${m.aiops.z_threshold}σ`
+                                    : 'Learning'}
+                                </span>
+                              </li>
+                            ))}
+                        </ul>
+                      </details>
+                    )}
+                  </section>
+                )}
+
                 <div className="gd-filter-pills" role="group" aria-label="Filter incidents">
                   {(
                     [
@@ -931,6 +1167,64 @@ export function WorkspaceApp() {
                           <p>{incidentAdvice(inc)}</p>
                         </div>
 
+                        {(() => {
+                          const incKey = inc.incident_key ?? `${inc.lead_metric ?? inc.evidence[0]?.metric ?? 'rtt_ms'}:${inc.event_at}`;
+                          const latestAudit = remediations.find((r) => r.incident_key === incKey);
+                          const canRemediate = preferences?.role === 'admin' || preferences?.role === 'operator';
+                          return (
+                            <div className="gd-advice-box" style={{ marginTop: '0.75rem' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                                <strong>Safe Remediation Simulation (Autonomous Ops Preview)</strong>
+                                <span className="gd-badge" data-state={latestAudit?.status === 'approved' ? 'Excellent' : 'Good'}>
+                                  {latestAudit?.status === 'approved'
+                                    ? 'Approved & Simulated'
+                                    : latestAudit?.status === 'rolled_back'
+                                      ? 'Rolled Back'
+                                      : 'Policy Checked · Human Approval Required'}
+                                </span>
+                              </div>
+                              <p style={{ margin: '0.35rem 0 0.2rem' }}>
+                                <strong>Proposed Action:</strong> {inc.remediation_title ?? 'Simulate safe policy-bounded remediation'}
+                              </p>
+                              <p className="gd-card-sub" style={{ margin: '0.15rem 0' }}>
+                                <strong>Policy Check:</strong> {inc.policy_check ?? 'Policy passed: Reversible simulation only.'}
+                              </p>
+                              <p className="gd-card-sub" style={{ margin: '0.15rem 0 0.6rem' }}>
+                                <strong>Rollback Plan:</strong> {inc.rollback_plan ?? 'Revert simulated configuration state.'}
+                              </p>
+                              {canRemediate && (
+                                <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                                  {latestAudit?.status !== 'approved' ? (
+                                    <button
+                                      type="button"
+                                      className="gd-cta-pill gd-glow-btn"
+                                      onPointerMove={trackGlow}
+                                      disabled={remediationBusy === incKey}
+                                      onClick={() => handleApproveRemediation(inc)}
+                                    >
+                                      <span className="gd-btn-inner">
+                                        {remediationBusy === incKey ? 'Approving…' : 'Approve & Simulate Action'}
+                                      </span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="gd-ghost-pill gd-glow-btn"
+                                      onPointerMove={trackGlow}
+                                      disabled={remediationBusy === latestAudit.id}
+                                      onClick={() => handleRollbackRemediation(latestAudit.id)}
+                                    >
+                                      <span className="gd-btn-inner">
+                                        {remediationBusy === latestAudit.id ? 'Rolling back…' : 'Rollback Simulation'}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                         <details className="gd-details">
                           <summary>
                             {inc.evidence.length > 1
@@ -951,6 +1245,7 @@ export function WorkspaceApp() {
                                     {ev.expected_range
                                       ? 'Expected range ' + ev.expected_range.map(value => describeMetric(ev.metric, value)).join(' to ')
                                       : (REASONS[ev.reason] ?? ev.reason)}
+                                    {ev.z_score != null ? ` · Deviation ${ev.z_score}σ (limit 3.5σ)` : ''}
                                     {' · ' + formatTime(ev.event_at, timeZone)}
                                   </span>
                                 </div>
@@ -968,6 +1263,53 @@ export function WorkspaceApp() {
                     ))}
                   </div>
                 )}
+
+                {remediationStatus && (
+                  <p className="gd-status-note" role="status">{remediationStatus}</p>
+                )}
+
+                <section className="gd-card">
+                  <div className="gd-card-head">
+                    <div>
+                      <h2>Remediation Audit Trail</h2>
+                      <p className="gd-card-sub">
+                        Immutable record of policy checks, human approvals, simulated actions, and rollbacks.
+                      </p>
+                    </div>
+                  </div>
+                  {remediations.length === 0 ? (
+                    <p className="gd-card-sub">No remediation actions approved yet. Approve a proposed action above to test policy safeguards and rollback.</p>
+                  ) : (
+                    <ul className="gd-row-list">
+                      {remediations.map((rem) => (
+                        <li key={rem.id}>
+                          <div>
+                            <strong>{rem.action_title}</strong>
+                            <span className="gd-row-note">
+                              By {rem.actor} · {formatTime(rem.created_at, timeZone)} · {rem.policy_check}
+                            </span>
+                            <span className="gd-row-note">
+                              Rollback plan: {rem.rollback_plan}
+                            </span>
+                          </div>
+                          <span className="gd-badge" data-state={rem.status === 'approved' ? 'Excellent' : 'Fair'}>
+                            {rem.status === 'approved' ? 'Approved' : 'Rolled back'}
+                          </span>
+                          {rem.status === 'approved' && (preferences?.role === 'admin' || preferences?.role === 'operator') && (
+                            <button
+                              type="button"
+                              className="gd-ghost-pill"
+                              disabled={remediationBusy === rem.id}
+                              onClick={() => handleRollbackRemediation(rem.id)}
+                            >
+                              Rollback
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </div>
             )}
 
@@ -1165,12 +1507,98 @@ export function WorkspaceApp() {
                       <dd>{preferences?.account ?? '—'}</dd>
                       <dt>Assigned role</dt>
                       <dd>{ROLE_LABELS[preferences?.role ?? ''] ?? '—'}</dd>
+                      <dt>Assigned data region</dt>
+                      <dd>{collector?.region ?? 'ap-south-1'} (Residency locked)</dd>
                     </dl>
                     <p className="gd-card-sub">
                       {mayEdit
                         ? 'Authorized to audit telemetry reports and modify workspace configuration.'
                         : 'Authorized for read-only telemetry inspection and incident review.'}
                     </p>
+                  </section>
+
+                  <section className="gd-card">
+                    <h2>Health &amp; Anomaly Thresholds</h2>
+                    <p className="gd-card-sub">
+                      Configure deviation sensitivity, failed sign-in limits, and collector offline timers per tenant.
+                    </p>
+                    {thresholds ? (
+                      <form className="gd-field-stack" onSubmit={handleSaveThresholds}>
+                        <label htmlFor="th-rtt">Latency deviation minimum (ms)</label>
+                        <input
+                          id="th-rtt"
+                          type="number"
+                          min={1}
+                          max={5000}
+                          step={1}
+                          value={thresholds.rtt_ms}
+                          onChange={(e) => setThresholds({ ...thresholds, rtt_ms: Number(e.target.value) })}
+                          disabled={!mayEdit}
+                        />
+                        <label htmlFor="th-cpu">CPU / Memory / Disk deviation minimum (%)</label>
+                        <input
+                          id="th-cpu"
+                          type="number"
+                          min={1}
+                          max={90}
+                          step={1}
+                          value={thresholds.cpu_pct}
+                          onChange={(e) => {
+                            const v = Number(e.target.value);
+                            setThresholds({ ...thresholds, cpu_pct: v, memory_pct: v, disk_pct: v });
+                          }}
+                          disabled={!mayEdit}
+                        />
+                        <label htmlFor="th-auth">Failed sign-ins alert threshold (per 30s)</label>
+                        <input
+                          id="th-auth"
+                          type="number"
+                          min={1}
+                          max={1000}
+                          step={1}
+                          value={thresholds.auth_failures_30s}
+                          onChange={(e) => setThresholds({ ...thresholds, auth_failures_30s: Number(e.target.value) })}
+                          disabled={!mayEdit}
+                        />
+                        <label htmlFor="th-fair">Collector Fair timeout (seconds)</label>
+                        <input
+                          id="th-fair"
+                          type="number"
+                          min={10}
+                          max={300}
+                          step={1}
+                          value={thresholds.collector_fair_s}
+                          onChange={(e) => setThresholds({ ...thresholds, collector_fair_s: Number(e.target.value) })}
+                          disabled={!mayEdit}
+                        />
+                        <label htmlFor="th-poor">Collector Poor timeout (seconds)</label>
+                        <input
+                          id="th-poor"
+                          type="number"
+                          min={15}
+                          max={600}
+                          step={1}
+                          value={thresholds.collector_poor_s}
+                          onChange={(e) => setThresholds({ ...thresholds, collector_poor_s: Number(e.target.value) })}
+                          disabled={!mayEdit}
+                        />
+                        {mayEdit && (
+                          <button
+                            type="submit"
+                            className="gd-cta-pill gd-glow-btn"
+                            onPointerMove={trackGlow}
+                            disabled={savingThresholds}
+                          >
+                            <span className="gd-btn-inner">
+                              {savingThresholds ? 'Saving…' : 'Save thresholds'}
+                            </span>
+                          </button>
+                        )}
+                        {thresholdStatus && <p className="gd-status-note" role="status">{thresholdStatus}</p>}
+                      </form>
+                    ) : (
+                      <p className="gd-card-sub">Loading thresholds…</p>
+                    )}
                   </section>
 
                   {preferences?.manage_team && (

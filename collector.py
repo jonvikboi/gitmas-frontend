@@ -3,6 +3,7 @@ import hmac
 import json
 import os
 import random
+import re
 import socket
 import sqlite3
 import ssl
@@ -22,8 +23,33 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
-from contract import Envelope
+from contract import Envelope, HeartbeatPayload
 from app_monitor import probe, target_address
+
+AGENT_VERSION = "1.0.0"
+SECRET_PATTERNS = [
+    ("password", re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*([^\s,;\"']+)")),
+    ("api_key", re.compile(r"(?i)\b(api[_-]?key|secret|token|auth[_-]?token)\s*[:=]\s*([^\s,;\"']+)")),
+    ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*")),
+    ("prefixed_key", re.compile(r"\b(?:sk|pk|ghp|gho|xoxb|AKIA)[A-Za-z0-9_\-]{8,}\b")),
+    ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("ip_address", re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")),
+]
+AUTH_FAIL_LOCK = threading.Lock()
+AUTH_FAIL_TIMESTAMPS: dict[str, list[float]] = {}
+
+
+def scrub_secrets(raw_text: str) -> tuple[str, list[str]]:
+    found = []
+    redacted = raw_text
+    for label, pattern in SECRET_PATTERNS:
+        if pattern.search(redacted):
+            found.append(label)
+            if label in ("password", "api_key"):
+                redacted = pattern.sub(lambda m: f"{m.group(1)}=[REDACTED:{label.upper()}]", redacted)
+            else:
+                redacted = pattern.sub(f"[REDACTED:{label.upper()}]", redacted)
+    return redacted, found
 
 
 def database():
@@ -169,8 +195,24 @@ def probe_app(target):
 
 def heartbeat(stop):
     while not stop.is_set():
-        request = Request("https://proxy/api/heartbeat", data=b"", headers={
+        config_status = "ready"
+        try:
+            with closing(database()) as db:
+                counts = dict(db.execute("SELECT status, count(*) FROM outbox GROUP BY status"))
+            failed = sum(c for s, c in counts.items() if s not in ("pending", "acknowledged"))
+            if counts.get("pending", 0) > 5 or failed > 0:
+                config_status = "degraded"
+        except sqlite3.Error:
+            config_status = "degraded"
+        payload = HeartbeatPayload(
+            agent_version=AGENT_VERSION,
+            cpu_pct=round(float(psutil.cpu_percent()), 2),
+            memory_pct=round(float(psutil.virtual_memory().percent), 2),
+            config_status=config_status,
+        )
+        request = Request("https://proxy/api/heartbeat", data=payload.model_dump_json().encode(), headers={
             "Authorization": "Bearer " + os.environ["COLLECTOR_TOKEN"],
+            "Content-Type": "application/json",
         })
         try:
             context = ssl.create_default_context(cafile="/trust/root.crt")
@@ -186,6 +228,17 @@ async def lifespan(app):
     with closing(database()) as db:
         db.execute("PRAGMA journal_mode=WAL")
         db.execute("CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, body BLOB, digest TEXT, status TEXT)")
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS local_raw (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                received_at TEXT NOT NULL,
+                source TEXT NOT NULL,
+                raw_text TEXT NOT NULL,
+                redacted_text TEXT NOT NULL,
+                secrets_found TEXT NOT NULL,
+                payload_id TEXT
+            )"""
+        )
         db.commit()
     stop = threading.Event()
     workers = [threading.Thread(target=task, args=(stop,), daemon=True) for task in ({"live": live, "replay": replay}[os.environ.get("COLLECTOR_MODE", "live")], deliver, heartbeat)]
@@ -198,6 +251,85 @@ async def lifespan(app):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+class RawLogEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source: str = Field(default="live:collector", min_length=1, max_length=120)
+    raw_log: str = Field(min_length=1, max_length=4096)
+    event_type: Literal["auto", "auth_failure", "metric"] = "auto"
+    metric: str | None = None
+    value: float | None = None
+
+
+@app.post("/api/raw-ingest", status_code=202)
+def raw_ingest(event: RawLogEvent):
+    received_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    redacted, secrets_found = scrub_secrets(event.raw_log)
+    is_auth_fail = event.event_type == "auth_failure" or (
+        event.event_type == "auto"
+        and bool(re.search(r"(?i)(failed\s+login|invalid\s+password|auth(?:entication)?\s+fail|unauthorized|401)", event.raw_log))
+    )
+    if is_auth_fail:
+        now_m = monotonic()
+        with AUTH_FAIL_LOCK:
+            bucket = AUTH_FAIL_TIMESTAMPS.setdefault(event.source, [])
+            bucket.append(now_m)
+            bucket[:] = [t for t in bucket if now_m - t <= 30.0]
+            fail_count = len(bucket)
+        values = {"auth_failures_30s": fail_count}
+    elif event.metric is not None and event.value is not None:
+        values = {event.metric: float(event.value)}
+    else:
+        values = {"reachable": 1}
+
+    with closing(database()) as db:
+        try:
+            payload_id = produce(db, event.source, values)
+        except Exception:
+            raise HTTPException(422, "Metric or value failed strict outbound metadata policy") from None
+        row = db.execute("SELECT body, digest FROM outbox WHERE id = ?", (payload_id,)).fetchone()
+        with db:
+            db.execute(
+                "INSERT INTO local_raw (received_at, source, raw_text, redacted_text, secrets_found, payload_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (received_at, event.source, event.raw_log, redacted, json.dumps(secrets_found), payload_id),
+            )
+    return {
+        "payload_id": payload_id,
+        "received_at": received_at,
+        "secrets_blocked": secrets_found,
+        "redacted_preview": redacted,
+        "outbound_body": row[0].decode() if row else "",
+        "sha256": row[1] if row else "",
+    }
+
+
+@app.get("/api/raw-events")
+def raw_events():
+    with closing(database()) as db:
+        rows = db.execute(
+            """SELECT r.id, r.received_at, r.source, r.raw_text, r.redacted_text, r.secrets_found,
+                      r.payload_id, o.body, o.digest, o.status
+               FROM local_raw r
+               LEFT JOIN outbox o ON o.id = r.payload_id
+               ORDER BY r.id DESC LIMIT 20"""
+        ).fetchall()
+    return [
+        {
+            "id": row[0],
+            "received_at": row[1],
+            "source": row[2],
+            "raw_text": row[3],
+            "redacted_text": row[4],
+            "secrets_found": json.loads(row[5]),
+            "payload_id": row[6],
+            "outbound_body": row[7].decode() if row[7] else "",
+            "sha256": row[8] or "",
+            "status": row[9] or "local-only",
+        }
+        for row in rows
+    ]
 
 
 class DockerEvent(BaseModel):
@@ -227,6 +359,8 @@ def delivery():
     with closing(database()) as db:
         counts = dict(db.execute("SELECT status, count(*) FROM outbox GROUP BY status"))
         return {
+            "agent_version": AGENT_VERSION,
+            "mode": os.environ.get("COLLECTOR_MODE", "live"),
             "pending": counts.get("pending", 0),
             "acknowledged": counts.get("acknowledged", 0),
             "failed": sum(count for status, count in counts.items()
@@ -252,21 +386,112 @@ def local_fixture():
 @app.get("/", response_class=HTMLResponse)
 def panel():
     return """<!doctype html><html lang="en"><meta charset="utf-8">
-    <title>Gitmas local proof</title><style>
-    body{font:16px system-ui;max-width:75rem;margin:3rem auto;padding:0 1rem;background:#f3f6f9;color:#172d3d}
-    pre{background:white;padding:1.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
-    </style><h1>Gitmas local proof</h1><p>Exact outbound body and SaaS acknowledgement</p>
-    <details><summary>Synthetic privacy example</summary><pre id="local-fixture"></pre></details><p id="delivery" aria-live="polite"></p><pre id="proof">Loading…</pre><script>
+    <title>Gitmas Local Egress Proof</title><style>
+    body{font:15px/1.5 system-ui,-apple-system,sans-serif;max-width:78rem;margin:2rem auto;padding:0 1.25rem;background:#0b1117;color:#e6edf3}
+    h1,h2{margin:0 0 .5rem;color:#fff} p.sub{color:#8b949e;margin-top:0}
+    .card{background:#121a23;border:1px solid #263241;border-radius:12px;padding:1.25rem;margin-bottom:1.25rem}
+    .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
+    input,textarea{width:100%;box-sizing:border-box;background:#0b1117;color:#e6edf3;border:1px solid #304054;border-radius:8px;padding:.65rem .8rem;font:14px ui-monospace,Consolas,monospace}
+    button{background:#10b981;color:#052e1e;font-weight:700;border:0;border-radius:8px;padding:.6rem 1rem;cursor:pointer}
+    button.sec{background:#1f2b38;color:#e6edf3;border:1px solid #304054}
+    .pill{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:12px;font-weight:600;background:#1f2b38;color:#9ee6c7;margin-right:.35rem}
+    .pill.warn{background:#3b1d24;color:#fda4af}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    @media(max-width:800px){.grid{grid-template-columns:1fr}}
+    pre{background:#0b1117;border:1px solid #263241;border-radius:8px;padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0 0;font-size:12.5px}
+    .muted{color:#8b949e;font-size:13px}
+    </style>
+    <h1>Gitmas Local Egress Proof Panel (Tier 1)</h1>
+    <p class="sub">Verifies what stays inside the customer environment versus the exact approved metadata transmitted to SaaS.</p>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div id="delivery" aria-live="polite" style="font-weight:600">Loading status…</div>
+        <span class="pill">Trust Boundary: Active</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Live Secret Redaction &amp; Local Raw Log Test</h2>
+      <p class="muted">Type or paste any raw log containing a password, API key, Bearer token, email, or IP. Raw text stays in local SQLite; only allow-listed metadata crosses the boundary.</p>
+      <div style="margin-bottom:.6rem">
+        <input id="raw-source" value="live:collector" aria-label="Source name" style="max-width:22rem;margin-bottom:.5rem">
+        <textarea id="raw-input" rows="2">2026-11-21T05:30:00Z ERROR Failed login for user alice@corp.internal from 10.24.8.19 password=SuperSecret99! api_key=sk-live-9988776655</textarea>
+      </div>
+      <div class="row">
+        <button id="send-raw" type="button">Ingest Raw Log Locally</button>
+        <button id="burst-auth" type="button" class="sec">Inject 5 Failed Logins (Trigger Security Alert)</button>
+        <span id="ingest-msg" class="muted"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Side-by-Side Egress Comparison (Latest Ingested Raw Events)</h2>
+      <div id="side-by-side" class="muted">No live raw logs ingested yet. Use the button above to test secret scrubbing live.</div>
+    </div>
+    <div class="card">
+      <details><summary style="cursor:pointer;font-weight:600">Synthetic privacy example (replay.json)</summary><pre id="local-fixture"></pre></details>
+    </div>
+    <div class="card">
+      <h2>Latest 20 Approved Outbound Payloads</h2>
+      <pre id="proof">Loading…</pre>
+    </div>
+    <script>
+    const esc = s => String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    async function ingestOne(rawLog, eventType='auto'){
+      const source = document.querySelector('#raw-source').value.trim() || 'live:collector';
+      const res = await fetch('/api/raw-ingest', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({source, raw_log: rawLog, event_type: eventType})
+      });
+      return res.json();
+    }
+    document.querySelector('#send-raw').onclick = async () => {
+      const msg = document.querySelector('#ingest-msg');
+      msg.textContent = 'Processing locally…';
+      try {
+        const out = await ingestOne(document.querySelector('#raw-input').value);
+        msg.textContent = 'Blocked secrets: ' + (out.secrets_blocked.length ? out.secrets_blocked.join(', ') : 'none') + ' · Sent metadata ID ' + out.payload_id;
+        refresh();
+      } catch { msg.textContent = 'Failed to ingest.'; }
+    };
+    document.querySelector('#burst-auth').onclick = async () => {
+      const msg = document.querySelector('#ingest-msg');
+      msg.textContent = 'Injecting 5 failed logins locally…';
+      try {
+        for (let i = 1; i <= 5; i++) {
+          await ingestOne(`Failed login attempt #${i} user=admin@corp.local ip=192.168.10.44 password=WrongPass${i}! token=Bearer eyJhbGciOi`, 'auth_failure');
+        }
+        msg.textContent = '5 raw login failures scrubbed locally; summary count (auth_failures_30s=5) queued for SaaS.';
+        refresh();
+      } catch { msg.textContent = 'Failed to inject burst.'; }
+    };
     async function refresh(){
       const view = document.querySelector('#proof');
+      const sbs = document.querySelector('#side-by-side');
       try {
-        const [rows, delivery] = await Promise.all([
+        const [rows, delivery, rawRows] = await Promise.all([
           fetch('/api/proof').then(r => r.json()),
           fetch('/api/delivery').then(r => r.json()),
+          fetch('/api/raw-events').then(r => r.json()),
         ]);
         document.querySelector('#delivery').textContent =
-          delivery.pending + ' pending · ' + delivery.acknowledged + ' acknowledged · ' + delivery.failed + ' failed';
+          `Agent v${delivery.agent_version} (${delivery.mode} mode) · ${delivery.pending} pending · ${delivery.acknowledged} acknowledged · ${delivery.failed} failed`;
         view.textContent = rows.map(r => [r.status, r.payload_id, r.sha256, r.body].join('\\n')).join('\\n\\n');
+        if (rawRows.length) {
+          sbs.innerHTML = rawRows.slice(0, 6).map(r => `
+            <div class="grid" style="margin-top:.85rem;padding-top:.85rem;border-top:1px solid #263241">
+              <div>
+                <div class="muted"><strong>Kept Strictly Local</strong> · ${esc(r.received_at)}</div>
+                <div style="margin:.3rem 0">${(r.secrets_found.length ? r.secrets_found : ['no secrets']).map(s => `<span class="pill warn">Blocked: ${esc(s)}</span>`).join('')}</div>
+                <pre>${esc(r.raw_text)}</pre>
+                <div class="muted" style="margin-top:.3rem">Local redacted view: ${esc(r.redacted_text)}</div>
+              </div>
+              <div>
+                <div class="muted"><strong>Exact Outbound Metadata Sent to SaaS</strong> · <span class="pill">${esc(r.status)}</span></div>
+                <div class="muted" style="margin:.25rem 0">Payload ID: <code>${esc(r.payload_id)}</code></div>
+                <pre>${esc(r.outbound_body)}</pre>
+                <div class="muted" style="margin-top:.3rem">SHA-256: <code>${esc(r.sha256)}</code></div>
+              </div>
+            </div>`).join('');
+        }
       } catch { view.textContent = 'Could not load local payloads.'; }
     }
     fetch('/api/local-fixture').then(r => r.json()).then(raw => {
