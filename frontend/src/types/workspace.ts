@@ -5,6 +5,72 @@ export interface CollectorStatus {
   state: HealthState;
   last_seen: string | null;
   age_seconds: number | null;
+  version?: string | null;
+  cpu_pct?: number | null;
+  memory_pct?: number | null;
+  config_status?: 'ready' | 'degraded' | null;
+  region?: string | null;
+}
+
+export interface StateTransition {
+  id: number;
+  entity: string;
+  previous_state: HealthState | null;
+  new_state: HealthState;
+  reason: string;
+  transitioned_at: string;
+}
+
+export interface ThresholdConfig {
+  rtt_ms: number;
+  cpu_pct: number;
+  memory_pct: number;
+  disk_pct: number;
+  packet_loss_pct: number;
+  auth_failures_30s: number;
+  collector_fair_s: number;
+  collector_poor_s: number;
+  stale_metric_s: number;
+}
+
+export interface RemediationAuditItem {
+  id: string;
+  incident_key: string;
+  metric: string;
+  action_title: string;
+  policy_check: string;
+  rollback_plan: string;
+  status: 'approved' | 'rolled_back';
+  actor: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SignalAiopsStats {
+  mode: 'statistical' | 'availability' | 'security_rate';
+  samples: number;
+  warmup_target: number;
+  calibrated: boolean;
+  baseline: number | null;
+  mad_spread: number | null;
+  z_score: number | null;
+  z_threshold: number;
+  expected_range: [number, number] | null;
+}
+
+export interface AiopsEngineSummary {
+  engine: string;
+  z_threshold: number;
+  window_size: number;
+  warmup_samples: number;
+  confirmation_readings: number;
+  correlation_window_s: number;
+  total_signals: number;
+  statistical_signals: number;
+  calibrated_signals: number;
+  active_anomalies: number;
+  correlated_incidents: number;
+  grouped_evidence: number;
 }
 
 export interface MetricSummary {
@@ -15,6 +81,7 @@ export interface MetricSummary {
   value: number;
   state: HealthState;
   reason: string;
+  aiops?: SignalAiopsStats;
 }
 
 export interface IncidentEvidence {
@@ -25,17 +92,22 @@ export interface IncidentEvidence {
   value: number;
   baseline: number | null;
   expected_range?: [number, number] | null;
+  z_score?: number | null;
   payload_id?: string;
   reason: string;
   action: string;
 }
 
 export interface IncidentItem {
+  incident_key?: string;
   started_at?: string;
   confirmed_at?: string;
   recovered_at?: string | null;
   hypothesis?: string | null;
   lead_metric?: string;
+  remediation_title?: string;
+  policy_check?: string;
+  rollback_plan?: string;
   event_at: string;
   title: string;
   reason: string;
@@ -45,8 +117,10 @@ export interface IncidentItem {
 
 export interface FleetResponse {
   collector: CollectorStatus;
+  aiops?: AiopsEngineSummary;
   metrics: MetricSummary[];
   incidents: IncidentItem[];
+  transitions?: StateTransition[];
 }
 
 export interface ReadingPoint {

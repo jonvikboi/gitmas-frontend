@@ -67,4 +67,58 @@ ALTER TABLE source_dependencies ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS scope ON source_dependencies;
 CREATE POLICY scope ON source_dependencies USING (tenant = current_setting('gitmas.tenant', true));
 GRANT SELECT ON source_dependencies TO gitmas_runtime;
+ALTER TABLE collector_health ADD COLUMN IF NOT EXISTS agent_version text NOT NULL DEFAULT '1.0.0';
+ALTER TABLE collector_health ADD COLUMN IF NOT EXISTS cpu_pct double precision;
+ALTER TABLE collector_health ADD COLUMN IF NOT EXISTS memory_pct double precision;
+ALTER TABLE collector_health ADD COLUMN IF NOT EXISTS config_status text NOT NULL DEFAULT 'ready';
+CREATE TABLE IF NOT EXISTS alert_thresholds (
+    tenant text PRIMARY KEY,
+    rtt_ms double precision NOT NULL DEFAULT 20,
+    cpu_pct double precision NOT NULL DEFAULT 10,
+    memory_pct double precision NOT NULL DEFAULT 10,
+    disk_pct double precision NOT NULL DEFAULT 10,
+    packet_loss_pct double precision NOT NULL DEFAULT 2,
+    auth_failures_30s integer NOT NULL DEFAULT 5,
+    collector_fair_s integer NOT NULL DEFAULT 25,
+    collector_poor_s integer NOT NULL DEFAULT 50,
+    stale_metric_s integer NOT NULL DEFAULT 15
+);
+ALTER TABLE alert_thresholds ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON alert_thresholds;
+CREATE POLICY scope ON alert_thresholds USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT, INSERT, UPDATE ON alert_thresholds TO gitmas_runtime;
+CREATE TABLE IF NOT EXISTS state_transitions (
+    id bigserial PRIMARY KEY,
+    tenant text NOT NULL,
+    entity_key text NOT NULL,
+    entity_label text NOT NULL,
+    previous_state text,
+    new_state text NOT NULL,
+    reason text NOT NULL,
+    transitioned_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS state_transitions_recent ON state_transitions (tenant, transitioned_at DESC, id DESC);
+ALTER TABLE state_transitions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON state_transitions;
+CREATE POLICY scope ON state_transitions USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT, INSERT ON state_transitions TO gitmas_runtime;
+GRANT USAGE, SELECT ON SEQUENCE state_transitions_id_seq TO gitmas_runtime;
+CREATE TABLE IF NOT EXISTS remediation_audit (
+    id uuid PRIMARY KEY,
+    tenant text NOT NULL,
+    incident_key text NOT NULL,
+    metric text NOT NULL,
+    action_title text NOT NULL,
+    policy_check text NOT NULL,
+    rollback_plan text NOT NULL,
+    status text NOT NULL CHECK (status IN ('approved', 'rolled_back')),
+    actor text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS remediation_audit_recent ON remediation_audit (tenant, created_at DESC);
+ALTER TABLE remediation_audit ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON remediation_audit;
+CREATE POLICY scope ON remediation_audit USING (tenant = current_setting('gitmas.tenant', true));
+GRANT SELECT, INSERT, UPDATE ON remediation_audit TO gitmas_runtime;
 COMMIT;

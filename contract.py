@@ -52,3 +52,12 @@ class Envelope(BaseModel):
     schema_version: Literal[1]
     payload_id: UUID
     records: Annotated[list[Reading], Field(min_length=1, max_length=128)]
+
+
+class HeartbeatPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    agent_version: Annotated[str, Field(pattern=r"^\d{1,5}\.\d{1,5}\.\d{1,5}$")]
+    cpu_pct: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+    memory_pct: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+    config_status: Literal["ready", "degraded"]

@@ -6,19 +6,19 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from analysis_rules import correlate, evaluate_signal
+from analysis_rules import DEFAULT_THRESHOLDS, REMEDIATION_PLANS, correlate, evaluate_signal, signal_aiops_stats
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, StringConstraints, ValidationError
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from contract import Envelope
+from contract import Envelope, HeartbeatPayload
 import company_auth
 from app_monitor import target_address
 
@@ -251,15 +251,33 @@ def readings(tenant: str = Depends(operator)):
 
 
 @app.post("/api/heartbeat")
-def heartbeat(request: Request):
+async def heartbeat(request: Request):
     tenant = authenticate_collector(request)
+    raw = await request.body()
+    if raw:
+        try:
+            hb = HeartbeatPayload.model_validate_json(raw)
+            version, cpu_pct, memory_pct, config_status = hb.agent_version, hb.cpu_pct, hb.memory_pct, hb.config_status
+        except (ValueError, ValidationError):
+            raise HTTPException(422, "Invalid heartbeat metadata") from None
+    else:
+        version, cpu_pct, memory_pct, config_status = "1.0.0", None, None, "ready"
     with database() as connection, connection.cursor() as cursor:
         scope(cursor, tenant)
-        cursor.execute("""
-            INSERT INTO collector_health VALUES (%s, now(), now())
+        cursor.execute(
+            """
+            INSERT INTO collector_health (tenant, event_at, received_at, agent_version, cpu_pct, memory_pct, config_status)
+            VALUES (%s, now(), now(), %s, %s, %s, %s)
             ON CONFLICT (tenant) DO UPDATE
-              SET event_at = EXCLUDED.event_at, received_at = EXCLUDED.received_at
-            """, (tenant,))
+              SET event_at = EXCLUDED.event_at,
+                  received_at = EXCLUDED.received_at,
+                  agent_version = EXCLUDED.agent_version,
+                  cpu_pct = EXCLUDED.cpu_pct,
+                  memory_pct = EXCLUDED.memory_pct,
+                  config_status = EXCLUDED.config_status
+            """,
+            (tenant, version, cpu_pct, memory_pct, config_status),
+        )
     return {"status": "ok"}
 
 
@@ -274,13 +292,58 @@ def receipt(payload_id: UUID, tenant: str = Depends(operator)):
         return {"payload_id": payload_id, "sha256": row[0]}
 
 
+def load_thresholds(cursor, tenant):
+    cursor.execute(
+        """SELECT rtt_ms, cpu_pct, memory_pct, disk_pct, packet_loss_pct,
+                  auth_failures_30s, collector_fair_s, collector_poor_s, stale_metric_s
+           FROM alert_thresholds WHERE tenant = %s""",
+        (tenant,),
+    )
+    row = cursor.fetchone()
+    if not row:
+        return dict(DEFAULT_THRESHOLDS)
+    keys = (
+        "rtt_ms", "cpu_pct", "memory_pct", "disk_pct", "packet_loss_pct",
+        "auth_failures_30s", "collector_fair_s", "collector_poor_s", "stale_metric_s",
+    )
+    return dict(zip(keys, row))
+
+
+def record_transitions(cursor, tenant, current_states):
+    if not current_states:
+        return
+    cursor.execute(
+        """SELECT DISTINCT ON (entity_key) entity_key, new_state
+           FROM state_transitions
+           WHERE tenant = %s
+           ORDER BY entity_key, id DESC""",
+        (tenant,),
+    )
+    last_states = dict(cursor.fetchall())
+    inserts = []
+    for entity_key, entity_label, new_state, reason in current_states:
+        prev = last_states.get(entity_key)
+        if prev != new_state:
+            inserts.append((tenant, entity_key, entity_label, prev, new_state, reason))
+    if inserts:
+        cursor.executemany(
+            """INSERT INTO state_transitions
+               (tenant, entity_key, entity_label, previous_state, new_state, reason)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            inserts,
+        )
+
+
 @app.get("/api/fleet")
 def fleet(tenant: str = Depends(operator)):
     with database() as connection, connection.cursor() as cursor:
         scope(cursor, tenant)
+        thresholds = load_thresholds(cursor, tenant)
         cursor.execute("SELECT now()")
         now = cursor.fetchone()[0]
-        cursor.execute("SELECT received_at FROM collector_health")
+        cursor.execute(
+            "SELECT received_at, agent_version, cpu_pct, memory_pct, config_status FROM collector_health"
+        )
         heartbeat_row = cursor.fetchone()
         cursor.execute("SELECT source_id, upstream_id, display_name FROM source_dependencies")
         dependencies = cursor.fetchall()
@@ -308,20 +371,252 @@ def fleet(tenant: str = Depends(operator)):
         groups = {}
         for source, metric, event_at, value, payload_id in cursor.fetchall():
             groups.setdefault((source, metric), []).append((event_at, value, payload_id))
-    last_seen = heartbeat_row[0] if heartbeat_row else None
-    age = (now - last_seen).total_seconds() if last_seen else None
-    collector_state = "Poor" if age is None or age >= 50 else "Fair" if age >= 25 else "Excellent"
-    metrics, incidents = [], []
-    for (source, metric), observations in sorted(groups.items()):
-        (at, value, state, reason), incident = evaluate_signal(metric, observations)
-        if metric != "docker_service_up" and (now - at).total_seconds() >= 15:
-            state, reason = "Fair", "Metric data is stale"
-        metrics.append({"source_id": source, "source_name": source_names.get(source), "metric": metric, "event_at": at,
-                        "value": value, "state": state, "reason": reason})
-        if incident and (now - incident["event_at"]).total_seconds() < 600:
-            incidents.append({"source_id": source, "source_name": source_names.get(source), **incident})
-    return {"collector": {"state": collector_state, "last_seen": last_seen, "age_seconds": age},
-            "metrics": metrics, "incidents": correlate(incidents, upstream)}
+
+        last_seen = heartbeat_row[0] if heartbeat_row else None
+        age = (now - last_seen).total_seconds() if last_seen else None
+        fair_s = int(thresholds["collector_fair_s"])
+        poor_s = int(thresholds["collector_poor_s"])
+        stale_s = int(thresholds["stale_metric_s"])
+        collector_state = "Poor" if age is None or age >= poor_s else "Fair" if age >= fair_s else "Excellent"
+        collector_reason = (
+            "No recent collector heartbeat" if age is None else
+            f"Heartbeat older than {poor_s}s" if age >= poor_s else
+            f"Heartbeat older than {fair_s}s" if age >= fair_s else
+            "Collector reporting normally"
+        )
+        metrics, incidents = [], []
+        current_states = [("collector", "Local Collector", collector_state, collector_reason)]
+        for (source, metric), observations in sorted(groups.items()):
+            (at, value, state, reason), incident = evaluate_signal(metric, observations, thresholds)
+            if metric != "docker_service_up" and (now - at).total_seconds() >= stale_s:
+                state, reason = "Fair", "Metric data is stale"
+            label = f"{source_names[source]} · {metric}" if source in source_names else metric
+            current_states.append((f"{source}:{metric}", label, state, reason))
+            aiops_stats = signal_aiops_stats(metric, observations, thresholds)
+            metrics.append({"source_id": source, "source_name": source_names.get(source), "metric": metric, "event_at": at,
+                            "value": value, "state": state, "reason": reason, "aiops": aiops_stats})
+            if incident and (now - incident["event_at"]).total_seconds() < 600:
+                incidents.append({"source_id": source, "source_name": source_names.get(source), **incident})
+        record_transitions(cursor, tenant, current_states)
+        cursor.execute(
+            """SELECT id, entity_label, previous_state, new_state, reason, transitioned_at
+               FROM state_transitions
+               WHERE tenant = %s
+               ORDER BY transitioned_at DESC, id DESC LIMIT 20""",
+            (tenant,),
+        )
+        transitions = [
+            {
+                "id": row[0],
+                "entity": row[1],
+                "previous_state": row[2],
+                "new_state": row[3],
+                "reason": row[4],
+                "transitioned_at": row[5],
+            }
+            for row in cursor.fetchall()
+        ]
+    correlated = correlate(incidents, upstream)
+    stat_metrics = [m for m in metrics if m["aiops"]["mode"] == "statistical"]
+    calibrated = sum(1 for m in stat_metrics if m["aiops"]["calibrated"])
+    return {
+        "collector": {
+            "state": collector_state,
+            "last_seen": last_seen,
+            "age_seconds": age,
+            "version": heartbeat_row[1] if heartbeat_row else None,
+            "cpu_pct": heartbeat_row[2] if heartbeat_row else None,
+            "memory_pct": heartbeat_row[3] if heartbeat_row else None,
+            "config_status": heartbeat_row[4] if heartbeat_row else None,
+            "region": os.environ.get("SAAS_REGION", "ap-south-1"),
+        },
+        "aiops": {
+            "engine": "Rolling Median + MAD (Deterministic AIOps)",
+            "z_threshold": 3.5,
+            "window_size": 30,
+            "warmup_samples": 15,
+            "confirmation_readings": 3,
+            "correlation_window_s": 30,
+            "total_signals": len(metrics),
+            "statistical_signals": len(stat_metrics),
+            "calibrated_signals": calibrated,
+            "active_anomalies": sum(1 for m in metrics if m["state"] in ("Fair", "Poor")),
+            "correlated_incidents": len(correlated),
+            "grouped_evidence": sum(len(i["evidence"]) for i in correlated if len(i["evidence"]) > 1),
+        },
+        "metrics": metrics,
+        "incidents": correlated,
+        "transitions": transitions,
+    }
+
+
+class ThresholdSettings(BaseModel):
+    rtt_ms: Annotated[float, Field(ge=1, le=5000)] = 20.0
+    cpu_pct: Annotated[float, Field(ge=1, le=90)] = 10.0
+    memory_pct: Annotated[float, Field(ge=1, le=90)] = 10.0
+    disk_pct: Annotated[float, Field(ge=1, le=90)] = 10.0
+    packet_loss_pct: Annotated[float, Field(ge=0.5, le=100)] = 2.0
+    auth_failures_30s: Annotated[int, Field(ge=1, le=1000)] = 5
+    collector_fair_s: Annotated[int, Field(ge=10, le=300)] = 25
+    collector_poor_s: Annotated[int, Field(ge=15, le=600)] = 50
+    stale_metric_s: Annotated[int, Field(ge=5, le=300)] = 15
+
+
+@app.get("/api/thresholds")
+def get_thresholds(tenant: str = Depends(operator)):
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        return load_thresholds(cursor, tenant)
+
+
+@app.put("/api/thresholds")
+def save_thresholds(settings: ThresholdSettings, request: Request, tenant: str = Depends(operator)):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        if not member or member[2] != "admin":
+            raise HTTPException(403)
+    if request.headers.get("content-type", "").partition(";")[0] != "application/json":
+        raise HTTPException(415)
+    if settings.collector_poor_s <= settings.collector_fair_s:
+        raise HTTPException(422, "Collector Poor timeout must exceed Fair timeout.")
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """INSERT INTO alert_thresholds
+               (tenant, rtt_ms, cpu_pct, memory_pct, disk_pct, packet_loss_pct,
+                auth_failures_30s, collector_fair_s, collector_poor_s, stale_metric_s)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+               ON CONFLICT (tenant) DO UPDATE SET
+                 rtt_ms = EXCLUDED.rtt_ms,
+                 cpu_pct = EXCLUDED.cpu_pct,
+                 memory_pct = EXCLUDED.memory_pct,
+                 disk_pct = EXCLUDED.disk_pct,
+                 packet_loss_pct = EXCLUDED.packet_loss_pct,
+                 auth_failures_30s = EXCLUDED.auth_failures_30s,
+                 collector_fair_s = EXCLUDED.collector_fair_s,
+                 collector_poor_s = EXCLUDED.collector_poor_s,
+                 stale_metric_s = EXCLUDED.stale_metric_s""",
+            (
+                tenant, settings.rtt_ms, settings.cpu_pct, settings.memory_pct, settings.disk_pct,
+                settings.packet_loss_pct, settings.auth_failures_30s,
+                settings.collector_fair_s, settings.collector_poor_s, settings.stale_metric_s,
+            ),
+        )
+    return settings.model_dump()
+
+
+class RemediationRequest(BaseModel):
+    incident_key: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    metric: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+    action_title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
+
+
+def operator_actor(request: Request, tenant: str) -> str:
+    member = company_auth.identity(request)
+    if member:
+        return member[1]
+    return "operator" if tenant == "demo" else "operator-second"
+
+
+@app.get("/api/remediations")
+def list_remediations(tenant: str = Depends(operator)):
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """SELECT id, incident_key, metric, action_title, policy_check, rollback_plan,
+                      status, actor, created_at, updated_at
+               FROM remediation_audit
+               WHERE tenant = %s
+               ORDER BY created_at DESC LIMIT 30""",
+            (tenant,),
+        )
+        return [
+            {
+                "id": row[0],
+                "incident_key": row[1],
+                "metric": row[2],
+                "action_title": row[3],
+                "policy_check": row[4],
+                "rollback_plan": row[5],
+                "status": row[6],
+                "actor": row[7],
+                "created_at": row[8],
+                "updated_at": row[9],
+            }
+            for row in cursor.fetchall()
+        ]
+
+
+@app.post("/api/remediations/approve")
+def approve_remediation(body: RemediationRequest, request: Request, tenant: str = Depends(operator)):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        if not member or member[2] not in ("admin", "operator"):
+            raise HTTPException(403)
+    if request.headers.get("content-type", "").partition(";")[0] != "application/json":
+        raise HTTPException(415)
+    plan = REMEDIATION_PLANS.get(body.metric)
+    if not plan:
+        raise HTTPException(422, "Metric is not eligible for policy-bounded remediation simulation.")
+    default_title, policy_check, rollback_plan = plan
+    audit_id = uuid4()
+    actor = operator_actor(request, tenant)
+    title = body.action_title or default_title
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """INSERT INTO remediation_audit
+               (id, tenant, incident_key, metric, action_title, policy_check, rollback_plan, status, actor)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, 'approved', %s)
+               RETURNING created_at, updated_at""",
+            (audit_id, tenant, body.incident_key, body.metric, title, policy_check, rollback_plan, actor),
+        )
+        created_at, updated_at = cursor.fetchone()
+    return {
+        "id": audit_id,
+        "incident_key": body.incident_key,
+        "metric": body.metric,
+        "action_title": title,
+        "policy_check": policy_check,
+        "rollback_plan": rollback_plan,
+        "status": "approved",
+        "actor": actor,
+        "created_at": created_at,
+        "updated_at": updated_at,
+    }
+
+
+@app.post("/api/remediations/{audit_id}/rollback")
+def rollback_remediation(audit_id: UUID, request: Request, tenant: str = Depends(operator)):
+    if company_auth.mode() != "demo":
+        member = company_auth.identity(request)
+        if not member or member[2] not in ("admin", "operator"):
+            raise HTTPException(403)
+    with database() as connection, connection.cursor() as cursor:
+        scope(cursor, tenant)
+        cursor.execute(
+            """UPDATE remediation_audit
+               SET status = 'rolled_back', updated_at = now()
+               WHERE id = %s AND tenant = %s AND status = 'approved'
+               RETURNING id, incident_key, metric, action_title, policy_check, rollback_plan,
+                         status, actor, created_at, updated_at""",
+            (audit_id, tenant),
+        )
+        row = cursor.fetchone()
+    if not row:
+        raise HTTPException(404, "Active approved remediation not found")
+    return {
+        "id": row[0],
+        "incident_key": row[1],
+        "metric": row[2],
+        "action_title": row[3],
+        "policy_check": row[4],
+        "rollback_plan": row[5],
+        "status": row[6],
+        "actor": row[7],
+        "created_at": row[8],
+        "updated_at": row[9],
+    }
 
 
 class WorkspacePreferences(BaseModel):

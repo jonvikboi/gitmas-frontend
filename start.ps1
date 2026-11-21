@@ -4,9 +4,16 @@ function Invoke-Compose {
     docker compose @args
     if ($LASTEXITCODE -ne 0) { throw 'Docker Compose command failed.' }
 }
+function New-RandomHex {
+    param([int]$Bytes = 24)
+    $buf = New-Object byte[] $Bytes
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($buf) } finally { $rng.Dispose() }
+    ([BitConverter]::ToString($buf) -replace '-', '').ToLowerInvariant()
+}
 if (-not (Test-Path -LiteralPath '.env')) {
     $lines = foreach ($name in 'DB_PASSWORD', 'RUNTIME_PASSWORD', 'COLLECTOR_TOKEN', 'SOURCE_KEY', 'OPERATOR_PASSWORD') {
-        $name + '=' + [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
+        $name + '=' + (New-RandomHex 24)
     }
     [IO.File]::WriteAllLines((Join-Path $PWD '.env'), [string[]]$lines)
 }
