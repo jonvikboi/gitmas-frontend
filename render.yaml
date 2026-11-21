@@ -1,0 +1,30 @@
+databases:
+  - name: gitmas-db
+    plan: free
+    databaseName: gitmas
+    user: gitmas
+
+services:
+  - type: web
+    name: gitmas-saas
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gitmas-db
+          property: connectionString
+      - key: AUTH_MODE
+        value: demo
+      - key: SAAS_REGION
+        value: ap-south-1
+      - key: COLLECTOR_TOKEN
+        generateValue: true
+      - key: SECOND_COLLECTOR_TOKEN
+        generateValue: true
+      - key: OPERATOR_PASSWORD
+        generateValue: true
+      - key: SECOND_OPERATOR_PASSWORD
+        generateValue: true

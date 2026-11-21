@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, closing
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from time import monotonic, perf_counter
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -79,6 +80,17 @@ def produce(db, source, values, *, event_at=None, event_key=None):
     return payload_id
 
 
+def saas_base() -> str:
+    return os.environ.get("SAAS_URL", "https://proxy").rstrip("/")
+
+
+def tls_context():
+    parsed = urlsplit(saas_base())
+    if parsed.hostname == "proxy" and Path("/trust/root.crt").exists():
+        return ssl.create_default_context(cafile="/trust/root.crt")
+    return ssl.create_default_context()
+
+
 def deliver(stop):
     delay = 0.5
     with closing(database()) as db:
@@ -90,13 +102,13 @@ def deliver(stop):
                 stop.wait(0.5)
                 continue
             payload_id, body, digest = queued
-            request = Request("https://proxy/api/ingest", data=body, headers={
+            request = Request(saas_base() + "/api/ingest", data=body, headers={
                 "Content-Type": "application/json",
                 "Authorization": "Bearer " + os.environ["COLLECTOR_TOKEN"],
             })
             try:
-                context = ssl.create_default_context(cafile="/trust/root.crt")
-                with urlopen(request, context=context, timeout=3) as response:
+                context = tls_context()
+                with urlopen(request, context=context, timeout=8) as response:
                     receipt = json.load(response)
                 status = "acknowledged" if receipt == {"payload_id": payload_id, "sha256": digest} else "receipt mismatch"
             except HTTPError as error:
@@ -153,24 +165,28 @@ def live(stop):
                 if delta >= 0:
                     values["bandwidth_bps"] = 8 * delta / (sampled_at - last_sample)
             last_network, last_sample = network, sampled_at
+            base = saas_base()
+            parsed = urlsplit(base)
+            probe_host = parsed.hostname or "proxy"
+            probe_port = parsed.port or (443 if parsed.scheme == "https" else 80)
             probe_started = perf_counter()
             try:
-                with socket.create_connection(("proxy", 443), timeout=0.6):
+                with socket.create_connection((probe_host, probe_port), timeout=2.0):
                     values["tcp_connect_ms"] = (perf_counter() - probe_started) * 1000
                 values["reachable"] = 1
             except OSError:
                 values["reachable"] = 0
+            context = tls_context()
             try:
-                context = ssl.create_default_context(cafile="/trust/root.crt")
-                with urlopen("https://proxy/health", context=context, timeout=0.8) as response:
+                with urlopen(base + "/health", context=context, timeout=2.5) as response:
                     values["service_up"] = int(response.status == 200)
             except (URLError, OSError):
                 values["service_up"] = 0
-            monitor = Request("https://proxy/api/collector/monitor", headers={
+            monitor = Request(base + "/api/collector/monitor", headers={
                 "Authorization": "Bearer " + os.environ["COLLECTOR_TOKEN"],
             })
             try:
-                with urlopen(monitor, context=context, timeout=0.8) as response:
+                with urlopen(monitor, context=context, timeout=2.5) as response:
                     target = json.load(response)["url"]
                 if target:
                     values.update(probe_app(target))
@@ -210,13 +226,13 @@ def heartbeat(stop):
             memory_pct=round(float(psutil.virtual_memory().percent), 2),
             config_status=config_status,
         )
-        request = Request("https://proxy/api/heartbeat", data=payload.model_dump_json().encode(), headers={
+        request = Request(saas_base() + "/api/heartbeat", data=payload.model_dump_json().encode(), headers={
             "Authorization": "Bearer " + os.environ["COLLECTOR_TOKEN"],
             "Content-Type": "application/json",
         })
         try:
-            context = ssl.create_default_context(cafile="/trust/root.crt")
-            with urlopen(request, context=context, timeout=3):
+            context = tls_context()
+            with urlopen(request, context=context, timeout=8):
                 pass
         except (URLError, OSError):
             pass

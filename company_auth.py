@@ -20,6 +20,9 @@ FLOW = "__Host-gitmas_sso"
 
 
 def database():
+    url = os.environ.get("DATABASE_URL")
+    if url:
+        return psycopg.connect(url)
     return psycopg.connect(host="db", dbname="postgres", user="gitmas_runtime",
                            password=os.environ["RUNTIME_PASSWORD"])
 

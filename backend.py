@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import secrets
+from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -23,7 +24,160 @@ import company_auth
 from app_monitor import target_address
 
 
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+CLOUD_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS receipts (
+    tenant text NOT NULL,
+    payload_id uuid NOT NULL,
+    digest char(64) NOT NULL,
+    PRIMARY KEY (tenant, payload_id)
+);
+CREATE TABLE IF NOT EXISTS observations (
+    tenant text NOT NULL,
+    payload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    source_id char(32) NOT NULL,
+    event_at timestamptz NOT NULL,
+    value double precision NOT NULL,
+    metric text NOT NULL DEFAULT 'rtt_ms',
+    received_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant, payload_id, ordinal),
+    FOREIGN KEY (tenant, payload_id) REFERENCES receipts (tenant, payload_id)
+);
+CREATE INDEX IF NOT EXISTS observation_history ON observations (tenant, metric, source_id, event_at DESC);
+CREATE INDEX IF NOT EXISTS recent_deliveries ON observations (tenant, received_at DESC, payload_id DESC) WHERE ordinal = 0;
+CREATE TABLE IF NOT EXISTS collector_health (
+    tenant text PRIMARY KEY,
+    event_at timestamptz NOT NULL,
+    received_at timestamptz NOT NULL,
+    agent_version text NOT NULL DEFAULT '1.0.0',
+    cpu_pct double precision,
+    memory_pct double precision,
+    config_status text NOT NULL DEFAULT 'ready'
+);
+CREATE TABLE IF NOT EXISTS workspace_preferences (
+    tenant text PRIMARY KEY,
+    name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    time_zone text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS company_members (
+    directory_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    tenant text NOT NULL,
+    display_name text NOT NULL,
+    role text NOT NULL CHECK (role IN ('admin', 'operator', 'viewer')),
+    active boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (directory_id, subject_id)
+);
+CREATE TABLE IF NOT EXISTS company_sessions (
+    token_digest bytea PRIMARY KEY,
+    directory_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    expires_at timestamptz NOT NULL,
+    FOREIGN KEY (directory_id, subject_id) REFERENCES company_members ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS company_login_flows (
+    token_digest bytea PRIMARY KEY,
+    flow jsonb NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS monitored_apps (
+    tenant text PRIMARY KEY,
+    url text,
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS source_dependencies (
+    tenant text NOT NULL,
+    source_id varchar(32) NOT NULL,
+    upstream_id varchar(32) NOT NULL,
+    display_name text NOT NULL,
+    PRIMARY KEY (tenant, source_id),
+    CHECK (source_id <> upstream_id)
+);
+CREATE TABLE IF NOT EXISTS alert_thresholds (
+    tenant text PRIMARY KEY,
+    rtt_ms double precision NOT NULL DEFAULT 20,
+    cpu_pct double precision NOT NULL DEFAULT 10,
+    memory_pct double precision NOT NULL DEFAULT 10,
+    disk_pct double precision NOT NULL DEFAULT 10,
+    packet_loss_pct double precision NOT NULL DEFAULT 2,
+    auth_failures_30s integer NOT NULL DEFAULT 5,
+    collector_fair_s integer NOT NULL DEFAULT 25,
+    collector_poor_s integer NOT NULL DEFAULT 50,
+    stale_metric_s integer NOT NULL DEFAULT 15
+);
+CREATE TABLE IF NOT EXISTS state_transitions (
+    id bigserial PRIMARY KEY,
+    tenant text NOT NULL,
+    entity_key text NOT NULL,
+    entity_label text NOT NULL,
+    previous_state text,
+    new_state text NOT NULL,
+    reason text NOT NULL,
+    transitioned_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS state_transitions_recent ON state_transitions (tenant, transitioned_at DESC, id DESC);
+CREATE TABLE IF NOT EXISTS remediation_audit (
+    id uuid PRIMARY KEY,
+    tenant text NOT NULL,
+    incident_key text NOT NULL,
+    metric text NOT NULL,
+    action_title text NOT NULL,
+    policy_check text NOT NULL,
+    rollback_plan text NOT NULL,
+    status text NOT NULL CHECK (status IN ('approved', 'rolled_back')),
+    actor text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS remediation_audit_recent ON remediation_audit (tenant, created_at DESC);
+ALTER TABLE receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE receipts FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON receipts;
+CREATE POLICY scope ON receipts USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE observations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE observations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON observations;
+CREATE POLICY scope ON observations USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE collector_health ENABLE ROW LEVEL SECURITY;
+ALTER TABLE collector_health FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON collector_health;
+CREATE POLICY scope ON collector_health USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE workspace_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE workspace_preferences FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON workspace_preferences;
+CREATE POLICY scope ON workspace_preferences USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE monitored_apps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE monitored_apps FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON monitored_apps;
+CREATE POLICY scope ON monitored_apps USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE source_dependencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE source_dependencies FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON source_dependencies;
+CREATE POLICY scope ON source_dependencies USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE alert_thresholds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE alert_thresholds FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON alert_thresholds;
+CREATE POLICY scope ON alert_thresholds USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE state_transitions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE state_transitions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON state_transitions;
+CREATE POLICY scope ON state_transitions USING (tenant = current_setting('gitmas.tenant', true));
+ALTER TABLE remediation_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE remediation_audit FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS scope ON remediation_audit;
+CREATE POLICY scope ON remediation_audit USING (tenant = current_setting('gitmas.tenant', true));
+"""
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    if os.environ.get("DATABASE_URL"):
+        with database() as conn:
+            conn.execute(CLOUD_SCHEMA_SQL)
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.include_router(company_auth.router)
 app.mount("/landing-fonts", StaticFiles(directory=Path(__file__).with_name("landing-fonts")), name="landing-fonts")
 app.mount("/branding", StaticFiles(directory=Path(__file__).parent / "frontend/public/branding"), name="branding")
@@ -161,6 +315,9 @@ def sign_out(request: Request):
 
 
 def database():
+    url = os.environ.get("DATABASE_URL")
+    if url:
+        return psycopg.connect(url)
     return psycopg.connect(host="db", dbname="postgres", user="gitmas_runtime", password=os.environ["RUNTIME_PASSWORD"])
 
 
