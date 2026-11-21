@@ -3,10 +3,10 @@
 html,
 body {
   background:
-    radial-gradient(ellipse 75% 55% at 18% 12%, rgba(44, 173, 126, .28), transparent 55%),
-    radial-gradient(ellipse 70% 55% at 85% 90%, rgba(20, 95, 73, .38), transparent 58%),
-    linear-gradient(155deg, #04140f 0%, #09261d 52%, #051611 100%) !important;
-  color: #132d26;
+    radial-gradient(ellipse 75% 55% at 18% 12%, rgba(79, 114, 179, .28), transparent 55%),
+    radial-gradient(ellipse 70% 55% at 85% 90%, rgba(43, 67, 121, .38), transparent 58%),
+    linear-gradient(155deg, #121b2a 0%, #243755 52%, #121b2a 100%) !important;
+  color: #17202e;
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -28,9 +28,9 @@ body .pf-v5-c-login__container {
 body .pf-v5-c-login__main,
 .login-pf .card-pf {
   background:
-    radial-gradient(ellipse 90% 45% at 85% 96%, rgba(189, 242, 208, 0.34), transparent 62%),
-    linear-gradient(165deg, #ffffff 0%, #fafdfb 58%, #eef7f2 100%);
-  border: 1px solid rgba(189, 242, 208, .35);
+    radial-gradient(ellipse 90% 45% at 85% 96%, rgba(176, 201, 255, 0.34), transparent 62%),
+    linear-gradient(165deg, #ffffff 0%, #f8f7f3 58%, #edf3ff 100%);
+  border: 1px solid rgba(176, 201, 255, .35);
   border-radius: 26px;
   box-shadow:
     0 30px 80px rgba(0, 0, 0, .5),
@@ -47,7 +47,7 @@ body .pf-v5-c-login__main::after {
   font-size: 1.38rem;
   font-weight: 700;
   letter-spacing: -.03em;
-  color: #f4fbf7 !important;
+  color: #edf2fd !important;
   text-transform: none;
   display: inline-flex;
   align-items: center;
@@ -56,36 +56,30 @@ body .pf-v5-c-login__main::after {
 
 #kc-header-wrapper.pf-v5-c-brand,
 #kc-header-wrapper * {
-  color: #f4fbf7 !important;
+  color: #edf2fd !important;
 }
 
 #kc-header-wrapper::before {
-  content: "✦";
-  display: inline-grid;
-  place-items: center;
-  background: #102b25;
-  color: #bdf2d0 !important;
-  border: 1px solid rgba(189, 242, 208, .3);
-  border-radius: 10px;
+  content: "";
   width: 2.2rem;
   height: 2.2rem;
+  flex-shrink: 0;
   margin-right: .65rem;
-  font-size: 1.05rem;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .3);
+  background: url("/branding/gitmas-logo.png") center / contain no-repeat;
 }
 
 #kc-page-title {
   font-size: 1.48rem;
   font-weight: 650;
   letter-spacing: -.025em;
-  color: #132d26;
+  color: #17202e;
 }
 
 #kc-form label,
 .pf-v5-c-form__label-text {
   font-size: .82rem;
   font-weight: 600;
-  color: #52655f;
+  color: #505b69;
 }
 
 #kc-form .pf-v5-c-form-control {
@@ -93,13 +87,13 @@ body .pf-v5-c-login__main::after {
   --pf-v5-c-form-control--after--BorderBottomColor: transparent;
   border-radius: 999px;
   overflow: hidden;
-  border: 1px solid #d2e0d9;
+  border: 1px solid #c8ccd1;
   background: rgba(255, 255, 255, .9);
 }
 
 #kc-form input.pf-v5-c-form-control,
 #kc-form .pf-v5-c-form-control > input {
-  color: #132d26;
+  color: #17202e;
   border-radius: 999px;
   padding: .72rem 1.1rem;
   border: 0;
@@ -107,26 +101,26 @@ body .pf-v5-c-login__main::after {
 }
 
 #kc-form .pf-v5-c-form-control:focus-within {
-  border-color: #145f49;
-  box-shadow: 0 0 0 3.5px rgba(20, 95, 73, .14);
+  border-color: #2b4379;
+  box-shadow: 0 0 0 3.5px rgba(43, 67, 121, .14);
   background: #ffffff;
 }
 
 #kc-login {
-  background: linear-gradient(180deg, #1b7359 0%, #145f49 100%);
+  background: linear-gradient(180deg, #385693 0%, #2b4379 100%);
   color: #ffffff;
   border: 0;
   border-radius: 999px;
   padding: .78rem 1.25rem;
   font-weight: 640;
-  box-shadow: 0 12px 24px -8px rgba(20, 95, 73, .55);
+  box-shadow: 0 12px 24px -8px rgba(43, 67, 121, .55);
   transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
 }
 
 #kc-login:hover {
-  background: linear-gradient(180deg, #16654d 0%, #0d503c 100%);
+  background: linear-gradient(180deg, #385693 0%, #24344e 100%);
   transform: translateY(-1px);
-  box-shadow: 0 15px 28px -8px rgba(20, 95, 73, .65);
+  box-shadow: 0 15px 28px -8px rgba(43, 67, 121, .65);
 }
 
 .pf-v5-c-alert.pf-m-danger {

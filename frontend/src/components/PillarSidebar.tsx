@@ -89,23 +89,23 @@ export function PillarSidebar({
       >
         <defs>
           <linearGradient id="gd-pillar-fill" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#081a14" />
-            <stop offset="32%" stopColor="#0d261e" />
-            <stop offset="68%" stopColor="#0a2019" />
-            <stop offset="88%" stopColor="#123228" />
-            <stop offset="100%" stopColor="#0b221b" />
+            <stop offset="0%" stopColor="#edf2fa" />
+            <stop offset="32%" stopColor="#f6f8fc" />
+            <stop offset="68%" stopColor="#e8eef8" />
+            <stop offset="88%" stopColor="#e3ebfa" />
+            <stop offset="100%" stopColor="#eef2f9" />
           </linearGradient>
           <linearGradient id="gd-pillar-flute" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="rgba(189,242,208,0)" />
-            <stop offset="48%" stopColor="rgba(189,242,208,0.045)" />
-            <stop offset="100%" stopColor="rgba(189,242,208,0)" />
+            <stop offset="0%" stopColor="rgba(155, 176, 215,0)" />
+            <stop offset="48%" stopColor="rgba(155, 176, 215,0.045)" />
+            <stop offset="100%" stopColor="rgba(155, 176, 215,0)" />
           </linearGradient>
           <linearGradient id="gd-pillar-rim" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="rgba(139,235,191,0.18)" />
-            <stop offset="22%" stopColor="rgba(189,242,208,0.72)" />
-            <stop offset="50%" stopColor="rgba(45,168,122,0.42)" />
-            <stop offset="78%" stopColor="rgba(155,240,200,0.68)" />
-            <stop offset="100%" stopColor="rgba(20,95,73,0.22)" />
+            <stop offset="0%" stopColor="rgba(137, 166, 221,0.18)" />
+            <stop offset="22%" stopColor="rgba(155, 176, 215,0.72)" />
+            <stop offset="50%" stopColor="rgba(97, 133, 205,0.42)" />
+            <stop offset="78%" stopColor="rgba(160, 182, 223,0.68)" />
+            <stop offset="100%" stopColor="rgba(43, 67, 121,0.22)" />
           </linearGradient>
           <filter id="gd-pillar-glow" x="-20%" y="-5%" width="140%" height="110%">
             <feGaussianBlur stdDeviation="4" result="blur" />
@@ -137,7 +137,7 @@ export function PillarSidebar({
         <path
           d="M 227 0 C 257 115, 265 245, 237 390 C 211 520, 203 630, 231 770 C 249 860, 257 935, 239 1000"
           fill="none"
-          stroke="rgba(189,242,208,0.11)"
+          stroke="rgba(155, 176, 215,0.11)"
           strokeWidth="1"
         />
       </svg>
@@ -152,11 +152,7 @@ export function PillarSidebar({
               onNavigate('overview');
             }}
           >
-            <span className="gd-brand-mark" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2.2c.6 5.2 4.6 9.2 9.8 9.8-5.2.6-9.2 4.6-9.8 9.8-.6-5.2-4.6-9.2-9.8-9.8 5.2-.6 9.2-4.6 9.8-9.8Z" />
-              </svg>
-            </span>
+            <img className="gd-brand-mark" src="/branding/gitmas-logo.png" alt="" width="34" height="34" />
             <span className="gd-brand-text">Gitmas</span>
           </a>
 

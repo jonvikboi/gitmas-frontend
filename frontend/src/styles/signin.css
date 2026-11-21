@@ -3,9 +3,9 @@ body.sign-in.access-screen {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
-  background: radial-gradient(ellipse at 50% 0%, #162e27 0%, #0b1915 60%, #07110e 100%);
+  background: radial-gradient(ellipse at 50% 0%, #edf3ff 0%, #f8f7f3 65%, #ece9e2 100%);
   font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-  color: #132d26;
+  color: #17202e;
   -webkit-font-smoothing: antialiased;
   display: block;
 }
@@ -162,11 +162,11 @@ body.sign-in.access-screen {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
   border-radius: 28px;
   overflow: hidden;
-  background: #04140f;
-  border: 1px solid rgba(189, 242, 208, 0.14);
+  background: #121b2a;
+  border: 1px solid rgba(176, 201, 255, 0.14);
   box-shadow:
-    0 32px 90px rgba(0, 0, 0, 0.55),
-    0 4px 18px rgba(0, 0, 0, 0.3);
+    0 32px 90px rgba(18, 27, 42, 0.2),
+    0 4px 18px rgba(18, 27, 42, 0.14);
   animation: gs-frame-enter 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -175,13 +175,13 @@ body.sign-in.access-screen {
   position: relative;
   z-index: 2;
   background:
-    radial-gradient(ellipse 90% 45% at 85% 96%, rgba(189, 242, 208, 0.34), transparent 62%),
-    linear-gradient(165deg, #ffffff 0%, #fafdfb 58%, #eef7f2 100%);
+    radial-gradient(ellipse 90% 45% at 85% 96%, rgba(176, 201, 255, 0.34), transparent 62%),
+    linear-gradient(165deg, #ffffff 0%, #f8f7f3 58%, #edf3ff 100%);
   border-radius: 0 26px 26px 0;
   display: grid;
   place-items: center;
   padding: clamp(2rem, 4.5vw, 3.25rem) clamp(1.5rem, 4vw, 3rem);
-  box-shadow: 12px 0 40px rgba(4, 20, 15, 0.28);
+  box-shadow: 12px 0 40px rgba(18, 27, 42, 0.28);
 }
 
 .gs-form-wrap {
@@ -199,33 +199,27 @@ body.sign-in.access-screen {
   align-items: center;
   gap: 0.65rem;
   text-decoration: none;
-  color: #132d26;
+  color: #17202e;
   margin-bottom: 1.45rem;
 }
 
 .gs-brand-mark {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: #102b25;
-  color: #bdf2d0;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 6px 16px rgba(16, 43, 37, 0.22);
-  animation: gs-brand-pop 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+  object-fit: contain;
+  flex-shrink: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .gs-brand:hover .gs-brand-mark {
   transform: rotate(12deg) scale(1.06);
-  box-shadow: 0 10px 22px rgba(20, 95, 73, 0.34);
 }
 
 .gs-brand-name {
   font-size: 1.24rem;
   font-weight: 700;
   letter-spacing: -0.03em;
-  color: #102b25;
+  color: #263c70;
 }
 
 .gs-title {
@@ -233,14 +227,14 @@ body.sign-in.access-screen {
   font-size: 1.42rem;
   font-weight: 640;
   letter-spacing: -0.025em;
-  color: #132d26;
+  color: #17202e;
   line-height: 1.2;
 }
 
 .gs-subtitle {
   margin: 0;
   font-size: 0.84rem;
-  color: #6b8179;
+  color: #576678;
   line-height: 1.45;
 }
 
@@ -251,8 +245,8 @@ body.sign-in.access-screen {
   grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: 999px;
-  border: 1px solid #d5e2db;
-  background: rgba(243, 248, 245, 0.9);
+  border: 1px solid #d8dfe9;
+  background: rgba(237, 243, 255, 0.9);
   margin-bottom: 1.25rem;
   isolation: isolate;
 }
@@ -264,10 +258,10 @@ body.sign-in.access-screen {
   left: 3px;
   width: calc(50% - 3px);
   border-radius: 999px;
-  background: linear-gradient(180deg, #1b7359 0%, #145f49 100%);
+  background: linear-gradient(180deg, #385693 0%, #2b4379 100%);
   box-shadow:
-    0 6px 14px -4px rgba(20, 95, 73, 0.48),
-    inset 0 1px 0 rgba(189, 242, 208, 0.32);
+    0 6px 14px -4px rgba(43, 67, 121, 0.48),
+    inset 0 1px 0 rgba(176, 201, 255, 0.32);
   transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 0;
   pointer-events: none;
@@ -284,7 +278,7 @@ body.sign-in.access-screen {
   border-radius: 999px;
   padding: 0.56rem 0.9rem;
   background: transparent;
-  color: #52655f;
+  color: #505b69;
   font: inherit;
   font-size: 0.83rem;
   font-weight: 600;
@@ -293,7 +287,7 @@ body.sign-in.access-screen {
 }
 
 .gs-seg-btn:hover:not(.is-active) {
-  color: #132d26;
+  color: #17202e;
 }
 
 .gs-seg-btn.is-active {
@@ -318,9 +312,9 @@ body.sign-in.access-screen {
   height: 46px;
   padding: 0 2.9rem 0 1.2rem;
   border-radius: 999px;
-  border: 1px solid #d2e0d9;
+  border: 1px solid #c8ccd1;
   background: rgba(255, 255, 255, 0.88);
-  color: #132d26;
+  color: #17202e;
   font: inherit;
   font-size: 0.88rem;
   transition:
@@ -331,20 +325,20 @@ body.sign-in.access-screen {
 }
 
 .gs-pill-input::placeholder {
-  color: #849a92;
+  color: #626f83;
 }
 
 .gs-pill-input:hover {
-  border-color: #9ec0b0;
+  border-color: #92a5c7;
 }
 
 .gs-pill-input:focus {
   outline: none;
-  border-color: #145f49;
+  border-color: #2b4379;
   background: #ffffff;
   box-shadow:
-    0 0 0 3.5px rgba(20, 95, 73, 0.14),
-    0 6px 18px -8px rgba(20, 95, 73, 0.22);
+    0 0 0 3.5px rgba(43, 67, 121, 0.14),
+    0 6px 18px -8px rgba(43, 67, 121, 0.22);
 }
 
 .gs-input-trailing {
@@ -352,13 +346,13 @@ body.sign-in.access-screen {
   right: 0.95rem;
   display: grid;
   place-items: center;
-  color: #6e857d;
+  color: #526581;
   pointer-events: none;
   transition: color 0.2s ease;
 }
 
 .gs-input-group:focus-within .gs-input-trailing {
-  color: #145f49;
+  color: #2b4379;
 }
 
 .gs-icon-btn {
@@ -373,8 +367,8 @@ body.sign-in.access-screen {
 }
 
 .gs-icon-btn:hover {
-  color: #145f49;
-  background: rgba(20, 95, 73, 0.09);
+  color: #2b4379;
+  background: rgba(43, 67, 121, 0.09);
   transform: scale(1.06);
 }
 
@@ -392,14 +386,14 @@ body.sign-in.access-screen {
   display: inline-flex;
   align-items: center;
   gap: 0.54rem;
-  color: #52655f;
+  color: #505b69;
   cursor: pointer;
   user-select: none;
   transition: color 0.18s ease;
 }
 
 .gs-remember:hover {
-  color: #132d26;
+  color: #17202e;
 }
 
 .gs-remember input {
@@ -413,7 +407,7 @@ body.sign-in.access-screen {
   width: 18px;
   height: 18px;
   border-radius: 6px;
-  border: 1.5px solid #b3c8be;
+  border: 1.5px solid #a9b6cd;
   background: #ffffff;
   color: #ffffff;
   display: grid;
@@ -426,8 +420,8 @@ body.sign-in.access-screen {
 }
 
 .gs-remember:hover .gs-check-box {
-  border-color: #145f49;
-  box-shadow: 0 0 0 3px rgba(20, 95, 73, 0.1);
+  border-color: #2b4379;
+  box-shadow: 0 0 0 3px rgba(43, 67, 121, 0.1);
 }
 
 .gs-check-svg {
@@ -446,11 +440,11 @@ body.sign-in.access-screen {
 }
 
 .gs-remember input:checked + .gs-check-box {
-  border-color: #145f49;
-  background: linear-gradient(180deg, #1d7a5e 0%, #145f49 100%);
+  border-color: #2b4379;
+  background: linear-gradient(180deg, #48659f 0%, #2b4379 100%);
   box-shadow:
-    0 3px 10px -2px rgba(20, 95, 73, 0.45),
-    inset 0 1px 0 rgba(189, 242, 208, 0.35);
+    0 3px 10px -2px rgba(43, 67, 121, 0.45),
+    inset 0 1px 0 rgba(176, 201, 255, 0.35);
   animation: gs-check-bounce 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -461,7 +455,7 @@ body.sign-in.access-screen {
 }
 
 .gs-remember input:focus-visible + .gs-check-box {
-  outline: 2.5px solid #4aa58b;
+  outline: 2.5px solid #597deb;
   outline-offset: 2px;
 }
 
@@ -469,7 +463,7 @@ body.sign-in.access-screen {
   border: 0;
   padding: 0;
   background: transparent;
-  color: #145f49;
+  color: #2b4379;
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
@@ -478,7 +472,7 @@ body.sign-in.access-screen {
 }
 
 .gs-text-link:hover {
-  color: #0d503c;
+  color: #24344e;
   text-decoration: underline;
 }
 
@@ -487,9 +481,9 @@ body.sign-in.access-screen {
   margin: 0;
   padding: 0.65rem 0.9rem;
   border-radius: 14px;
-  background: #ebf5ef;
-  border: 1px solid #cce3d6;
-  color: #1c4d3e;
+  background: #edf3ff;
+  border: 1px solid #c9d7f0;
+  color: #243c68;
   font-size: 0.78rem;
   line-height: 1.45;
 }
@@ -532,9 +526,9 @@ body.sign-in.access-screen {
   padding: 1.6px;
   background: radial-gradient(
     140px circle at var(--mx) var(--my),
-    var(--border-glow-hot, rgba(189, 242, 208, 0.98)) 0%,
-    var(--border-glow-mid, rgba(97, 232, 170, 0.55)) 48%,
-    var(--border-glow-soft, rgba(189, 242, 208, 0.25)) 100%
+    var(--border-glow-hot, rgba(176, 201, 255, 0.98)) 0%,
+    var(--border-glow-mid, rgba(127, 161, 224, 0.55)) 48%,
+    var(--border-glow-soft, rgba(176, 201, 255, 0.25)) 100%
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -558,8 +552,8 @@ body.sign-in.access-screen {
   border-radius: inherit;
   background: radial-gradient(
     135px circle at var(--mx) var(--my),
-    var(--inner-glow-hot, rgba(189, 242, 208, 0.36)) 0%,
-    var(--inner-glow-soft, rgba(97, 232, 170, 0.14)) 46%,
+    var(--inner-glow-hot, rgba(176, 201, 255, 0.36)) 0%,
+    var(--inner-glow-soft, rgba(127, 161, 224, 0.14)) 46%,
     transparent 78%
   );
   opacity: 0;
@@ -580,8 +574,8 @@ body.sign-in.access-screen {
   width: 100%;
   height: 46px;
   border-radius: 999px;
-  border: 1px solid rgba(15, 76, 58, 0.9);
-  background: linear-gradient(180deg, #1b7359 0%, #145f49 100%);
+  border: 1px solid rgba(39, 63, 109, 0.9);
+  background: linear-gradient(180deg, #385693 0%, #2b4379 100%);
   color: #ffffff;
   font: inherit;
   font-size: 0.9rem;
@@ -591,13 +585,13 @@ body.sign-in.access-screen {
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  --border-glow-hot: rgba(235, 255, 245, 0.98);
-  --border-glow-mid: rgba(139, 235, 191, 0.8);
-  --border-glow-soft: rgba(139, 235, 191, 0.38);
-  --inner-glow-hot: rgba(189, 242, 208, 0.42);
-  --inner-glow-soft: rgba(97, 232, 170, 0.18);
+  --border-glow-hot: rgba(236, 243, 255, 0.98);
+  --border-glow-mid: rgba(137, 166, 221, 0.8);
+  --border-glow-soft: rgba(137, 166, 221, 0.38);
+  --inner-glow-hot: rgba(176, 201, 255, 0.42);
+  --inner-glow-soft: rgba(127, 161, 224, 0.18);
   box-shadow:
-    0 12px 24px -8px rgba(20, 95, 73, 0.52),
+    0 12px 24px -8px rgba(43, 67, 121, 0.52),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition:
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
@@ -607,14 +601,14 @@ body.sign-in.access-screen {
 }
 
 .gs-primary-pill:hover:not(:disabled) {
-  background: linear-gradient(180deg, #1e7f63 0%, #135d47 100%);
-  border-color: rgba(132, 235, 189, 0.72);
+  background: linear-gradient(180deg, #4a689f 0%, #2b4379 100%);
+  border-color: rgba(166, 194, 248, 0.72);
   transform: translateY(-1.5px);
   box-shadow:
-    0 0 0 1px rgba(132, 235, 189, 0.42),
-    0 0 24px rgba(56, 198, 141, 0.48),
-    0 14px 28px -8px rgba(20, 95, 73, 0.65),
-    inset 0 0 18px rgba(189, 242, 208, 0.34);
+    0 0 0 1px rgba(166, 194, 248, 0.42),
+    0 0 24px rgba(100, 144, 219, 0.48),
+    0 14px 28px -8px rgba(43, 67, 121, 0.65),
+    inset 0 0 18px rgba(176, 201, 255, 0.34);
 }
 
 .gs-primary-pill:active:not(:disabled) {
@@ -638,7 +632,7 @@ body.sign-in.access-screen {
   margin: 0;
   font-size: 0.84rem;
   line-height: 1.55;
-  color: #52655f;
+  color: #505b69;
 }
 
 .gs-divider {
@@ -646,7 +640,7 @@ body.sign-in.access-screen {
   align-items: center;
   gap: 0.85rem;
   margin: 1.3rem 0;
-  color: #879d95;
+  color: #647185;
   font-size: 0.72rem;
   font-weight: 620;
   letter-spacing: 0.08em;
@@ -657,13 +651,14 @@ body.sign-in.access-screen {
   content: "";
   flex: 1;
   height: 1px;
-  background: #dce6e0;
+  background: #dcdedc;
 }
 
 .gs-secondary-stack {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+  margin-block-start: 0.65rem;
 }
 
 /* 2. Dark Pine SSO Pill */
@@ -688,26 +683,26 @@ body.sign-in.access-screen {
 }
 
 .gs-dark-pill {
-  border: 1px solid #102b25;
-  background: #102b25;
-  color: #f4fbf7;
-  --border-glow-hot: rgba(189, 242, 208, 0.96);
-  --border-glow-mid: rgba(76, 224, 155, 0.72);
-  --border-glow-soft: rgba(76, 224, 155, 0.3);
-  --inner-glow-hot: rgba(97, 232, 170, 0.32);
-  --inner-glow-soft: rgba(45, 168, 122, 0.16);
-  box-shadow: 0 8px 18px -10px rgba(10, 32, 27, 0.6);
+  border: 1px solid #263c70;
+  background: #263c70;
+  color: #edf2fd;
+  --border-glow-hot: rgba(176, 201, 255, 0.96);
+  --border-glow-mid: rgba(105, 144, 217, 0.72);
+  --border-glow-soft: rgba(105, 144, 217, 0.3);
+  --inner-glow-hot: rgba(127, 161, 224, 0.32);
+  --inner-glow-soft: rgba(97, 133, 205, 0.16);
+  box-shadow: 0 8px 18px -10px rgba(22, 36, 60, 0.6);
 }
 
 .gs-dark-pill:hover {
-  background: #11352d;
-  border-color: rgba(114, 232, 178, 0.65);
+  background: #345082;
+  border-color: rgba(150, 181, 241, 0.65);
   transform: translateY(-1.5px);
   box-shadow:
-    0 0 0 1px rgba(114, 232, 178, 0.35),
-    0 0 22px rgba(48, 194, 134, 0.36),
-    0 12px 24px -10px rgba(10, 32, 27, 0.72),
-    inset 0 0 18px rgba(114, 232, 178, 0.26);
+    0 0 0 1px rgba(150, 181, 241, 0.35),
+    0 0 22px rgba(100, 144, 219, 0.36),
+    0 12px 24px -10px rgba(22, 36, 60, 0.72),
+    inset 0 0 18px rgba(150, 181, 241, 0.26);
 }
 
 .gs-dark-pill:active {
@@ -716,26 +711,26 @@ body.sign-in.access-screen {
 
 /* 3. White Outlined Local Proof Pill */
 .gs-outline-pill {
-  border: 1px solid #d2e0d9;
+  border: 1px solid #c8ccd1;
   background: #ffffff;
-  color: #132d26;
-  --border-glow-hot: rgba(20, 128, 94, 0.92);
-  --border-glow-mid: rgba(56, 178, 132, 0.62);
-  --border-glow-soft: rgba(116, 209, 168, 0.32);
-  --inner-glow-hot: rgba(116, 224, 177, 0.32);
-  --inner-glow-soft: rgba(20, 95, 73, 0.08);
-  box-shadow: 0 2px 8px -4px rgba(19, 45, 38, 0.08);
+  color: #17202e;
+  --border-glow-hot: rgba(49, 76, 130, 0.92);
+  --border-glow-mid: rgba(94, 129, 199, 0.62);
+  --border-glow-soft: rgba(140, 171, 230, 0.32);
+  --inner-glow-hot: rgba(149, 182, 241, 0.32);
+  --inner-glow-soft: rgba(43, 67, 121, 0.08);
+  box-shadow: 0 2px 8px -4px rgba(23, 32, 46, 0.08);
 }
 
 .gs-outline-pill:hover {
-  border-color: rgba(31, 138, 104, 0.7);
-  background: #f9fdfb;
+  border-color: rgba(60, 92, 155, 0.7);
+  background: #f5f7fa;
   transform: translateY(-1.5px);
   box-shadow:
-    0 0 0 1px rgba(46, 176, 130, 0.28),
-    0 0 20px rgba(56, 196, 141, 0.28),
-    0 10px 20px -10px rgba(20, 95, 73, 0.24),
-    inset 0 0 16px rgba(132, 230, 186, 0.32);
+    0 0 0 1px rgba(94, 129, 199, 0.28),
+    0 0 20px rgba(100, 144, 219, 0.28),
+    0 10px 20px -10px rgba(43, 67, 121, 0.24),
+    inset 0 0 16px rgba(153, 183, 239, 0.32);
 }
 
 .gs-outline-pill:active {
@@ -746,7 +741,7 @@ body.sign-in.access-screen {
 .gs-right-pane {
   position: relative;
   overflow: hidden;
-  background: #04140f;
+  background: #121b2a;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -771,17 +766,17 @@ body.sign-in.access-screen {
   border-radius: 999px;
   background: linear-gradient(
     180deg,
-    rgba(229, 248, 237, 0.28) 0%,
-    rgba(189, 242, 208, 0.14) 100%
+    rgba(224, 234, 255, 0.28) 0%,
+    rgba(176, 201, 255, 0.14) 100%
   );
-  border: 1px solid rgba(215, 248, 230, 0.45);
+  border: 1px solid rgba(205, 220, 250, 0.45);
   box-shadow:
-    0 18px 40px rgba(3, 16, 12, 0.42),
+    0 18px 40px rgba(15, 23, 40, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   text-align: center;
-  color: #f0fbf5;
+  color: #edf2fd;
   pointer-events: none;
   opacity: 0;
   animation: gs-capsule-float 0.82s cubic-bezier(0.16, 1, 0.3, 1) 0.42s forwards;
@@ -791,8 +786,8 @@ body.sign-in.access-screen {
   margin: 0;
   font-size: 0.69rem;
   line-height: 1.48;
-  color: rgba(242, 253, 247, 0.92);
-  text-shadow: 0 1px 2px rgba(4, 20, 15, 0.35);
+  color: rgba(241, 246, 255, 0.92);
+  text-shadow: 0 1px 2px rgba(18, 27, 42, 0.35);
 }
 
 .gs-glass-status {
@@ -803,14 +798,14 @@ body.sign-in.access-screen {
   gap: 0.42rem;
   font-size: 0.69rem;
   font-weight: 640;
-  color: #d7f8e6;
+  color: #dbe7ff;
 }
 
 .gs-status-dot {
   width: 7px;
   height: 7px;
   border-radius: 999px;
-  background: #9db8ad;
+  background: #acbad2;
 }
 
 .gs-glass-status[data-state="online"] .gs-status-dot {
@@ -830,7 +825,7 @@ body.sign-in.access-screen {
 
 /* ── Focus & Responsive ──────────────────────────────────────────────────── */
 .gs-viewport :focus-visible {
-  outline: 2.5px solid #4aa58b;
+  outline: 2.5px solid #597deb;
   outline-offset: 2px;
 }
 

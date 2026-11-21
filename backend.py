@@ -26,6 +26,7 @@ from app_monitor import target_address
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(company_auth.router)
 app.mount("/landing-fonts", StaticFiles(directory=Path(__file__).with_name("landing-fonts")), name="landing-fonts")
+app.mount("/branding", StaticFiles(directory=Path(__file__).parent / "frontend/public/branding"), name="branding")
 basic = HTTPBasic(auto_error=False)
 accounts = {
     "operator": ("demo", "OPERATOR_PASSWORD"),

@@ -43,25 +43,25 @@ export function HealthDonutChart({ metrics }: HealthDonutChartProps) {
     if (!chart) return;
 
     const segments = [
-      { name: 'Healthy', value: counts.Excellent, itemStyle: { color: '#4ce09b' } },
-      { name: 'Learning', value: counts.Good, itemStyle: { color: '#8ad8f0' } },
-      { name: 'Needs attention', value: counts.Fair, itemStyle: { color: '#f4be52' } },
-      { name: 'Unavailable', value: counts.Poor, itemStyle: { color: '#f2746d' } },
+      { name: 'Healthy', value: counts.Excellent, itemStyle: { color: '#287550' } },
+      { name: 'Learning', value: counts.Good, itemStyle: { color: '#4b70b0' } },
+      { name: 'Needs attention', value: counts.Fair, itemStyle: { color: '#c78b1b' } },
+      { name: 'Unavailable', value: counts.Poor, itemStyle: { color: '#c75552' } },
     ].filter((s) => s.value > 0);
 
     const data = segments.length
       ? segments
-      : [{ name: 'Waiting', value: 1, itemStyle: { color: 'rgba(189,242,208,0.14)' } }];
+      : [{ name: 'Waiting', value: 1, itemStyle: { color: 'rgba(110, 133, 173,0.14)' } }];
 
     chart.setOption({
       animationDuration: 460,
       tooltip: {
         trigger: 'item',
-        backgroundColor: 'rgba(10, 28, 22, 0.94)',
-        borderColor: 'rgba(139, 235, 191, 0.28)',
+        backgroundColor: 'rgba(255, 255, 255, 0.94)',
+        borderColor: 'rgba(109, 130, 166, 0.28)',
         borderWidth: 1,
         textStyle: {
-          color: '#edf9f2',
+          color: '#17202e',
           fontSize: 12,
         },
       },

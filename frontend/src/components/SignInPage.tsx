@@ -174,11 +174,7 @@ export function SignInPage({ bootstrap }: { bootstrap: AuthBootstrap }) {
           <div className="gs-form-wrap">
             <header className="gs-header">
               <a className="gs-brand gs-reveal" style={revealStyle(0)} href="/">
-                <span className="gs-brand-mark" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 2.2c.6 5.2 4.6 9.2 9.8 9.8-5.2.6-9.2 4.6-9.8 9.8-.6-5.2-4.6-9.2-9.8-9.8 5.2-.6 9.2-4.6 9.8-9.8Z" />
-                  </svg>
-                </span>
+                <img className="gs-brand-mark" src="/branding/gitmas-logo.png" alt="" width="34" height="34" />
                 <span className="gs-brand-name">Gitmas</span>
               </a>
 

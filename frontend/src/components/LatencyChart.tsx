@@ -61,18 +61,18 @@ export function LatencyChart({ readings, timeZone }: LatencyChartProps) {
         },
         tooltip: {
           trigger: 'axis',
-          backgroundColor: 'rgba(10, 28, 22, 0.94)',
-          borderColor: 'rgba(139, 235, 191, 0.28)',
+          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+          borderColor: 'rgba(109, 130, 166, 0.28)',
           borderWidth: 1,
           textStyle: {
-            color: '#edf9f2',
+            color: '#17202e',
             fontFamily: 'Inter, "Segoe UI", system-ui, sans-serif',
             fontSize: 12,
           },
           axisPointer: {
             type: 'line',
             lineStyle: {
-              color: 'rgba(139, 235, 191, 0.45)',
+              color: 'rgba(109, 130, 166, 0.45)',
               width: 1,
               type: 'dashed',
             },
@@ -83,10 +83,10 @@ export function LatencyChart({ readings, timeZone }: LatencyChartProps) {
           type: 'category',
           boundaryGap: false,
           data: times,
-          axisLine: { lineStyle: { color: 'rgba(189, 242, 208, 0.12)' } },
+          axisLine: { lineStyle: { color: 'rgba(104, 128, 170, 0.12)' } },
           axisTick: { show: false },
           axisLabel: {
-            color: '#7da194',
+            color: '#556277',
             fontSize: 11,
             margin: 12,
           },
@@ -100,12 +100,12 @@ export function LatencyChart({ readings, timeZone }: LatencyChartProps) {
           axisTick: { show: false },
           splitLine: {
             lineStyle: {
-              color: 'rgba(189, 242, 208, 0.08)',
+              color: 'rgba(104, 128, 170, 0.08)',
               type: 'dashed',
             },
           },
           axisLabel: {
-            color: '#7da194',
+            color: '#556277',
             fontSize: 11,
             formatter: '{value} ms',
           },
@@ -121,20 +121,20 @@ export function LatencyChart({ readings, timeZone }: LatencyChartProps) {
             data: values,
             lineStyle: {
               width: 2.8,
-              color: '#4ce09b',
-              shadowColor: 'rgba(76, 224, 155, 0.45)',
+              color: '#3e63a5',
+              shadowColor: 'rgba(91, 123, 184, 0.45)',
               shadowBlur: 12,
             },
             itemStyle: {
-              color: '#bdf2d0',
-              borderColor: '#145f49',
+              color: '#dbe7ff',
+              borderColor: '#2b4379',
               borderWidth: 2,
             },
             areaStyle: {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: 'rgba(46, 189, 133, 0.34)' },
-                { offset: 0.7, color: 'rgba(20, 95, 73, 0.12)' },
-                { offset: 1, color: 'rgba(10, 28, 22, 0)' },
+                { offset: 0, color: 'rgba(114, 149, 216, 0.34)' },
+                { offset: 0.7, color: 'rgba(95, 132, 201, 0.12)' },
+                { offset: 1, color: 'rgba(255, 255, 255, 0)' },
               ]),
             },
           },
@@ -147,7 +147,7 @@ export function LatencyChart({ readings, timeZone }: LatencyChartProps) {
             lineStyle: {
               width: 1.5,
               type: 'dashed',
-              color: 'rgba(210, 238, 224, 0.36)',
+              color: 'rgba(103, 120, 149, 0.36)',
             },
           },
         ],

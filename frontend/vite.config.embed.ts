@@ -10,6 +10,7 @@ export default defineConfig({
   build: {
     outDir: resolve(__dirname, '..'),
     emptyOutDir: false,
+    copyPublicDir: false,
     cssCodeSplit: false,
     minify: 'esbuild',
     lib: {

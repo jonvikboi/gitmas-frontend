@@ -50,9 +50,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.022,
     rippleFreq: 3.1,
     rippleScale: 0.9,
-    depthColor: '#05261d',
-    midColor: '#0e4e3c',
-    brightColor: '#3cb389',
+    depthColor: '#1a2a47',
+    midColor: '#355381',
+    brightColor: '#759bd3',
     highlightOffset: -12,
     highlightWidth: 26,
   },
@@ -71,9 +71,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.025,
     rippleFreq: 3.4,
     rippleScale: 1.0,
-    depthColor: '#041f18',
-    midColor: '#125a45',
-    brightColor: '#67d8aa',
+    depthColor: '#172741',
+    midColor: '#42669b',
+    brightColor: '#a6c8ff',
     highlightOffset: -10,
     highlightWidth: 28,
   },
@@ -92,9 +92,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.028,
     rippleFreq: 3.6,
     rippleScale: 1.05,
-    depthColor: '#062b21',
-    midColor: '#187056',
-    brightColor: '#9ef0c8',
+    depthColor: '#203755',
+    midColor: '#5278ad',
+    brightColor: '#b0c9ff',
     highlightOffset: -6,
     highlightWidth: 24,
   },
@@ -113,9 +113,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.024,
     rippleFreq: 3.2,
     rippleScale: 0.95,
-    depthColor: '#05231b',
-    midColor: '#15664e',
-    brightColor: '#bdf2d0',
+    depthColor: '#1d2d49',
+    midColor: '#476ba3',
+    brightColor: '#c9dbff',
     highlightOffset: -4,
     highlightWidth: 20,
   },
@@ -134,9 +134,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.02,
     rippleFreq: 2.9,
     rippleScale: 0.88,
-    depthColor: '#052119',
-    midColor: '#115440',
-    brightColor: '#56cc9d',
+    depthColor: '#1a2941',
+    midColor: '#3e5d8f',
+    brightColor: '#8baee6',
     highlightOffset: -14,
     highlightWidth: 22,
   },
@@ -155,9 +155,9 @@ const RIBBONS: RibbonSpec[] = [
     drift: 0.026,
     rippleFreq: 3.8,
     rippleScale: 1.08,
-    depthColor: '#09392b',
-    midColor: '#238c6b',
-    brightColor: '#e4fcf0',
+    depthColor: '#243755',
+    midColor: '#5b81ba',
+    brightColor: '#e4edff',
     highlightOffset: -2,
     highlightWidth: 13,
   },
@@ -367,9 +367,9 @@ export function FluidSilkCanvas() {
 
       // Deep pine-obsidian base matching Gitmas --night
       const bg = ctx.createLinearGradient(0, 0, width, height);
-      bg.addColorStop(0, '#04140f');
-      bg.addColorStop(0.5, '#07221a');
-      bg.addColorStop(1, '#03110d');
+      bg.addColorStop(0, '#121b2a');
+      bg.addColorStop(0.5, '#243755');
+      bg.addColorStop(1, '#101827');
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
@@ -383,9 +383,9 @@ export function FluidSilkCanvas() {
         height * 0.22,
         width * 0.75,
       );
-      glowA.addColorStop(0, `rgba(34, 148, 108, ${0.42 + pointer.energy * 0.06})`);
-      glowA.addColorStop(0.55, 'rgba(16, 78, 59, 0.16)');
-      glowA.addColorStop(1, 'rgba(4, 20, 15, 0)');
+      glowA.addColorStop(0, `rgba(70, 105, 170, ${0.42 + pointer.energy * 0.06})`);
+      glowA.addColorStop(0.55, 'rgba(37, 59, 100, 0.16)');
+      glowA.addColorStop(1, 'rgba(18, 27, 42, 0)');
       ctx.fillStyle = glowA;
       ctx.fillRect(0, 0, width, height);
 
@@ -397,9 +397,9 @@ export function FluidSilkCanvas() {
         height * 0.78,
         width * 0.7,
       );
-      glowB.addColorStop(0, `rgba(44, 173, 126, ${0.34 + pointer.energy * 0.06})`);
-      glowB.addColorStop(0.6, 'rgba(14, 70, 53, 0.14)');
-      glowB.addColorStop(1, 'rgba(4, 20, 15, 0)');
+      glowB.addColorStop(0, `rgba(79, 114, 179, ${0.34 + pointer.energy * 0.06})`);
+      glowB.addColorStop(0.6, 'rgba(34, 53, 89, 0.14)');
+      glowB.addColorStop(1, 'rgba(18, 27, 42, 0)');
       ctx.fillStyle = glowB;
       ctx.fillRect(0, 0, width, height);
 
@@ -414,7 +414,7 @@ export function FluidSilkCanvas() {
         // 1. Deep velvet fold shadow
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
-        ctx.shadowColor = 'rgba(2, 12, 9, 0.85)';
+        ctx.shadowColor = 'rgba(9, 15, 27, 0.85)';
         ctx.shadowBlur = 42 * scale;
         ctx.strokeStyle = r.depthColor;
         ctx.lineWidth = r.width * scale;
@@ -422,14 +422,14 @@ export function FluidSilkCanvas() {
         ctx.stroke();
         ctx.restore();
 
-        // 2. Luminous emerald body gradient
+        // 2. Luminous blue body gradient
         ctx.save();
         const grad = ctx.createLinearGradient(0, height, width, 0);
         grad.addColorStop(0, r.depthColor);
         grad.addColorStop(0.32, r.midColor);
         grad.addColorStop(0.72, r.brightColor);
         grad.addColorStop(1, r.midColor);
-        ctx.shadowColor = 'rgba(20, 95, 73, 0.55)';
+        ctx.shadowColor = 'rgba(48, 78, 128, 0.55)';
         ctx.shadowBlur = (24 + pointer.energy * 5) * scale;
         ctx.strokeStyle = grad;
         ctx.lineWidth = r.width * 0.62 * scale;
@@ -441,11 +441,11 @@ export function FluidSilkCanvas() {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
         const sheen = ctx.createLinearGradient(0, height * 0.9, width, height * 0.1);
-        sheen.addColorStop(0, 'rgba(72, 208, 154, 0.2)');
-        sheen.addColorStop(0.45, `rgba(189, 242, 208, ${0.56 + pointer.energy * 0.08})`);
-        sheen.addColorStop(0.8, `rgba(236, 253, 245, ${0.7 + pointer.energy * 0.08})`);
-        sheen.addColorStop(1, 'rgba(104, 214, 168, 0.24)');
-        ctx.shadowColor = 'rgba(155, 240, 200, 0.52)';
+        sheen.addColorStop(0, 'rgba(117, 156, 225, 0.2)');
+        sheen.addColorStop(0.45, `rgba(176, 201, 255, ${0.56 + pointer.energy * 0.08})`);
+        sheen.addColorStop(0.8, `rgba(232, 241, 255, ${0.7 + pointer.energy * 0.08})`);
+        sheen.addColorStop(1, 'rgba(133, 170, 233, 0.24)');
+        ctx.shadowColor = 'rgba(156, 187, 241, 0.52)';
         ctx.shadowBlur = (16 + pointer.energy * 4) * scale;
         ctx.strokeStyle = sheen;
         ctx.lineWidth = r.highlightWidth * scale;
@@ -456,8 +456,8 @@ export function FluidSilkCanvas() {
         // 4. Crisp specular silk crest
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.strokeStyle = `rgba(238, 255, 247, ${0.76 + pointer.energy * 0.1})`;
-        ctx.shadowColor = 'rgba(189, 242, 208, 0.78)';
+        ctx.strokeStyle = `rgba(235, 243, 255, ${0.76 + pointer.energy * 0.1})`;
+        ctx.shadowColor = 'rgba(176, 201, 255, 0.78)';
         ctx.shadowBlur = (10 + pointer.energy * 3) * scale;
         ctx.lineWidth = Math.max(2.5, r.highlightWidth * 0.26 * scale);
         traceSmoothPoints(ctx, pts, r.highlightOffset * 1.15, r.highlightOffset * 0.7);
@@ -477,9 +477,9 @@ export function FluidSilkCanvas() {
           pointer.y,
           230 * scale,
         );
-        cursorLight.addColorStop(0, `rgba(189, 242, 208, ${0.14 * pointer.energy})`);
-        cursorLight.addColorStop(0.5, `rgba(74, 201, 148, ${0.07 * pointer.energy})`);
-        cursorLight.addColorStop(1, 'rgba(20, 95, 73, 0)');
+        cursorLight.addColorStop(0, `rgba(176, 201, 255, ${0.14 * pointer.energy})`);
+        cursorLight.addColorStop(0.5, `rgba(133, 170, 233, ${0.07 * pointer.energy})`);
+        cursorLight.addColorStop(1, 'rgba(48, 78, 128, 0)');
         ctx.fillStyle = cursorLight;
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
@@ -487,9 +487,9 @@ export function FluidSilkCanvas() {
 
       // Subtle vignette at top/bottom for depth
       const vignette = ctx.createLinearGradient(0, 0, 0, height);
-      vignette.addColorStop(0, 'rgba(4, 16, 12, 0.22)');
-      vignette.addColorStop(0.5, 'rgba(4, 16, 12, 0)');
-      vignette.addColorStop(1, 'rgba(3, 14, 10, 0.42)');
+      vignette.addColorStop(0, 'rgba(15, 23, 39, 0.22)');
+      vignette.addColorStop(0.5, 'rgba(15, 23, 39, 0)');
+      vignette.addColorStop(1, 'rgba(12, 19, 33, 0.42)');
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
