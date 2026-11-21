@@ -63,8 +63,8 @@ h1 em {color:#355381;font-weight:400}
 .frame-head {border-bottom:1px solid var(--panel-border);background:var(--panel)}
 .frame-head strong,.plot h3 {font-size:17px;font-weight:650}
 .frame-head span,.inspect .hint {font-size:15px;color:#b1bed2}
-.mapbox {background:radial-gradient(ellipse at 50% 65%,#243755,#111b2b 75%)}
-.mapbox canvas {width:100%;height:auto;max-height:370px;aspect-ratio:720/455;display:block;cursor:grab;touch-action:pan-y}
+.mapbox {background:radial-gradient(ellipse at 50% 58%,#0d1b34 0%,#060d1c 58%,#030711 100%);position:relative}
+.mapbox canvas {width:100%;height:auto;max-height:430px;aspect-ratio:960/580;display:block;cursor:grab;touch-action:pan-y}
 .mapbox canvas:active {cursor:grabbing}
 .mapbox canvas:focus-visible {outline-offset:-4px}
 .inspect {flex-wrap:wrap;color:#dbe3f2;font-size:15px}
@@ -147,11 +147,11 @@ footer {justify-content:space-between;border-top:1px solid var(--border);padding
       </div>
     </div>
     <section id="network" class="instrument" aria-label="Interactive network demo">
-      <div class="frame-head"><strong>Network topology</strong><span>Sample data</span></div>
-      <div class="mapbox"><canvas id="map" tabindex="0" width="720" height="455" aria-label="Four devices on a circuit board. Drag horizontally or use the left and right arrow keys to rotate. Select a device to inspect its reading."></canvas></div>
+      <div class="frame-head"><strong>3D Network Topology</strong><span>Live incident simulation</span></div>
+      <div class="mapbox"><canvas id="map" tabindex="0" width="960" height="580" aria-label="Five 3D isometric servers on an illuminated platform: Collector, Gateway, App A, App B, and Database. Drag horizontally or use arrow keys to rotate. Click any server to inspect."></canvas></div>
       <div class="inspect">
         <label>Inspect <select id="device" aria-label="Inspect device"></select></label>
-        <output id="reading" class="readout"></output><span class="hint">Drag to rotate</span>
+        <output id="reading" class="readout"></output><span class="hint">Drag to rotate · Click node to inspect</span>
       </div>
     </section>
   </section>
@@ -159,19 +159,19 @@ footer {justify-content:space-between;border-top:1px solid var(--border);padding
     <div class="report-head"><h2 id="incident-heading">Incident timeline</h2><p>Choose an event to see its readings.</p></div>
     <div class="notes">
       <div class="events">
-        <button class="chapter" data-time="18"><span class="time">00:18</span><span class="event-dot"></span><span><b>Gateway latency spikes</b><small>12 ms to 116 ms</small></span></button>
-        <button class="chapter" data-time="24"><span class="time">00:24</span><span class="event-dot"></span><span><b>Both downstream apps slow down</b><small>App A at 148 ms · App B at 137 ms</small></span></button>
-        <button class="chapter" data-time="48"><span class="time">00:48</span><span class="event-dot"></span><span><b>Both apps return to baseline</b><small>App A at 19 ms · App B at 16 ms</small></span></button>
+        <button class="chapter" data-time="18"><span class="time">00:18</span><span class="event-dot"></span><span><b>Gateway latency spikes</b><small>12 ms to 128 ms (↑ +980%)</small></span></button>
+        <button class="chapter" data-time="24"><span class="time">00:24</span><span class="event-dot"></span><span><b>Downstream App A slows down</b><small>App A at 76 ms (↑ +450%) · App B &amp; DB stay healthy</small></span></button>
+        <button class="chapter" data-time="48"><span class="time">00:48</span><span class="event-dot"></span><span><b>All services return to baseline</b><small>Gateway 12 ms · App A 14 ms · Database 9 ms</small></span></button>
       </div>
       <div class="plot">
         <div class="plot-head"><h3>Gateway latency</h3><span id="gateway-latency" class="readout">12 ms</span></div>
         <div class="chart">
-          <div class="axis axis-y" aria-hidden="true"><span>116 ms</span><span>12 ms</span></div>
-          <svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Gateway latency rises from 12 to 116 milliseconds at 18 seconds and recovers at 43 seconds.">
+          <div class="axis axis-y" aria-hidden="true"><span>128 ms</span><span>12 ms</span></div>
+          <svg viewBox="0 0 300 60" preserveAspectRatio="none" role="img" aria-label="Gateway latency rises from 12 to 128 milliseconds at 18 seconds and recovers at 43 seconds.">
             <path d="M0 8H300 M0 29H300 M0 50H300" fill="none" stroke="#455570" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
-            <path d="M90 50V8H215V50Z" fill="#ffb777" opacity=".13"/>
-            <path d="M0 50H90 M215 50H300" fill="none" stroke="#9cbeff" stroke-width="2" vector-effect="non-scaling-stroke"/>
-            <path d="M90 50V8H215V50" fill="none" stroke="#ffbd80" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            <path d="M90 50V8H215V50Z" fill="#ff6b4a" opacity=".15"/>
+            <path d="M0 50H90 M215 50H300" fill="none" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            <path d="M90 50V8H215V50" fill="none" stroke="#ff6b4a" stroke-width="2" vector-effect="non-scaling-stroke"/>
             <line id="plotCursor" x1="0" x2="0" y1="1" y2="57" stroke="#eff4ff" stroke-width="1" vector-effect="non-scaling-stroke"/>
           </svg>
           <div class="axis axis-x" aria-hidden="true"><span>00:00</span><span>00:30</span><span>01:00</span></div>
@@ -195,56 +195,442 @@ footer {justify-content:space-between;border-top:1px solid var(--border);padding
 'use strict';
 const byId=id=>document.getElementById(id);
 const canvas=byId('map'),ctx=canvas.getContext('2d'),device=byId('device');
+const W=960,H=580;
 const units=[
- {name:'Collector',x:-3.7,y:1.15,r:.60,layers:2,base:4,peak:4},
- {name:'Gateway',x:0,y:0,r:.95,layers:4,base:12,peak:116},
- {name:'App A',x:2.9,y:-2,r:.58,layers:2,base:19,peak:148},
- {name:'App B',x:3.15,y:2.1,r:.58,layers:2,base:16,peak:137}
+ {name:'Collector',kind:'rack',x:-3.75,y:0.25,r:.62,h:1.36,base:6,peak:6},
+ {name:'Gateway',kind:'gateway',x:-0.65,y:0.15,r:1.02,h:2.12,base:12,peak:128},
+ {name:'App A',kind:'rack',x:2.75,y:-1.65,r:.64,h:1.48,base:14,peak:76},
+ {name:'App B',kind:'rack',x:1.55,y:1.85,r:.58,h:1.30,base:12,peak:12},
+ {name:'Database',kind:'db',x:3.95,y:1.20,r:.64,h:1.28,base:9,peak:9}
 ];
-const paths=[[[-3.7,1.15],[-2.05,1.15],[-1.45,.55],[-1.45,0],[0,0]],[[0,0],[0,-1.45],[.55,-2],[2.9,-2]],[[0,0],[1.7,0],[2.1,.4],[2.1,1.65],[2.55,2.1],[3.15,2.1]]];
-const normalPath='#a6c8ff',slowPath='#ffbd80',reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let angle=.57,selected=1,seconds=0,playing=false,previous=null,animation=0,drag=null,hits=[];
+const conduits=[
+ {pts:[[-3.75,0.25],[-2.35,0.25],[-1.95,0.15],[-0.65,0.15]],target:0,hotOn:()=>false},
+ {pts:[[-0.65,0.15],[0.85,0.15],[1.35,-0.35],[1.35,-1.25],[1.75,-1.65],[2.75,-1.65]],target:2,hotOn:()=>delayed(2)},
+ {pts:[[-0.65,0.15],[0.45,0.15],[0.85,0.55],[0.85,1.45],[1.20,1.85],[1.55,1.85]],target:3,hotOn:()=>false},
+ {pts:[[1.55,1.85],[2.55,1.85],[3.05,1.35],[3.45,1.20],[3.95,1.20]],target:4,hotOn:()=>false}
+];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let angle=.50,selected=1,seconds=25,playing=false,previous=null,animation=0,drag=null,hits=[],animPhase=0;
 units.forEach((u,i)=>device.add(new Option(u.name,i)));device.value=selected;
-function proj(x,y,z=0){const c=Math.cos(angle),s=Math.sin(angle);return [364+63*(x*c-y*s),236+29*(x*s+y*c)-46*z]}
-function stroke(points,color,width=1){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
-function face(points,color,edge){ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fillStyle=color;ctx.fill();if(edge){ctx.lineWidth=.8;ctx.strokeStyle=edge;ctx.stroke()}}
-function slab(x,y,r,z,h,shade,edge){const bevel=r*.15,outline=[[-r+bevel,-r],[r-bevel,-r],[r,-r+bevel],[r,r-bevel],[r-bevel,r],[-r+bevel,r],[-r,r-bevel],[-r,-r+bevel]];
- const top=outline.map(([a,b])=>proj(x+a,y+b,z+h)),low=outline.map(([a,b])=>proj(x+a,y+b,z));
- for(let i=0;i<8;i++){const j=(i+1)%8;if(top[j][0]<top[i][0])face([low[i],low[j],top[j],top[i]],shade[i%4+1],edge)}
- face(top,shade[0],edge)}
-// Finishes list the lid followed by the four bevel tones.
-const finishes = {
-  collector: ['#bad1ee','#768fae','#5f7799','#4d6383','#93aacc'],
-  gateway:   ['#9abafa','#637db1','#4a64a1','#384d80','#7d9bd7'],
-  app:       ['#c9c6e3','#8b86ae','#6d6c96','#545578','#a19dc4']
-};
-const graphite = ['#303e55','#233147','#1c273e','#172033','#435474'];
-const mounts = ['#687b80','#46575e','#35464e','#2a3941','#819398'];
-function delayed(i){return i===1?seconds>=18&&seconds<43:i>1&&seconds>=24&&seconds<48}
+
+function proj(x,y,z=0){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return [484+76*(x*c-y*s),348+37*(x*s+y*c)-62*z];
+}
+function delayed(i){
+ if(i===1)return seconds>=18&&seconds<43;
+ if(i===2)return seconds>=24&&seconds<48;
+ return false;
+}
 function latency(i){return delayed(i)?units[i].peak:units[i].base}
-function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
- ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);const scale=Math.min(canvas.width/720,canvas.height/455);ctx.setTransform(scale,0,0,scale,(canvas.width-720*scale)/2,(canvas.height-455*scale)/2);
- const grid='#3b4a66';
- for(let x=24;x<720;x+=32)for(let y=18;y<455;y+=32){ctx.fillStyle=grid;ctx.fillRect(x,y,1.5,1.5)}
- ctx.lineJoin='round';hits=[];
- // Fine etched traces on a floating circuit board.
- const board=[[-4.8,-3.25],[3.85,-3.25],[4.45,-2.65],[4.45,3.15],[-4.3,3.15],[-4.8,2.65]];
- const underside=board.map(([x,y])=>proj(x,y,-.23));ctx.shadowColor='#020d0bbb';ctx.shadowBlur=19;ctx.shadowOffsetY=14;face(underside,'#111e24');ctx.shadowBlur=0;ctx.shadowOffsetY=0;
- face(board.map(([x,y])=>proj(x,y,-.12)),'#23333d','#4c5d7a');face(board.map(([x,y])=>proj(x,y,0)),'#30425d','#697b98');
- for(let i=0;i<17;i++){const x=-4.1+i*.44;const y=-2.86+(i%4)*.13;stroke([[x,y],[x,y+.38],[x+.19,y+.57],[x+.19,y+.93]].map(([a,b])=>proj(a,b,.01)),'#50627d',.95)}
- for(let i=0;i<4;i++){const dy=i*.10;stroke([[-4.1,1.97+dy],[-2.6,1.97+dy],[-1.96,2.61+dy],[1.1,2.61+dy],[1.55,2.16+dy]].map(([x,y])=>proj(x,y,.02)),'#546987',1)}
- for(const [x,y] of [[-4.45,-2.88],[3.72,-2.88],[-4.15,2.84],[4.1,2.82]]){const [a,b]=proj(x,y,.01);ctx.beginPath();ctx.ellipse(a,b,5,2.8,0,0,Math.PI*2);ctx.fillStyle='#b3bdd0';ctx.fill();stroke([[a-2,b],[a+2,b]],'#687593',1.3)}
- paths.forEach((path,i)=>{const color=delayed(i===0?1:i+1)?slowPath:normalPath;const p=path.map(([x,y])=>proj(x,y,.07));stroke(p,'#1c293e',7);stroke(p,color,2.8);const phase=(seconds*.7+i*.6)%(p.length-1),k=Math.floor(phase),t=phase-k;const X=p[k][0]*(1-t)+p[k+1][0]*t,Y=p[k][1]*(1-t)+p[k+1][1]*t;ctx.fillStyle=color;ctx.beginPath();ctx.arc(X,Y,4.4,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.2;ctx.stroke()});
- const order=units.map((u,i)=>i).sort((a,b)=>proj(units[a].x,units[a].y)[1]-proj(units[b].x,units[b].y)[1]);
- for(const i of order){const {x,y,r,layers}=units[i],color=delayed(i)?slowPath:normalPath;
- const alloy=i===0?finishes.collector:i===1?finishes.gateway:finishes.app;
- slab(x,y,r+.18,.04,.11,mounts,'#839497');for(let k=0;k<layers;k++){const z=.17+k*.28;slab(x,y,r,z,.20,alloy,'#485e67');slab(x,y,r*.9,z+.2,.075,graphite,'#32434b')}
- const z=.17+layers*.28;slab(x,y,r*.77,z,.1,alloy,'#dae7e3');
- for(let k=-3;k<=3;k++){const off=k*r*.165;stroke([proj(x-r*.52,y+off,z+.11),proj(x+r*.52,y+off,z+.11)],'#526775',1.6)}
- slab(x,y,r*.31,z+.11,.055,graphite,color);
- const [cx,cy]=proj(x,y,z+.18);ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(cx,cy,3.3,1.7,0,0,Math.PI*2);ctx.fill();hits.push({i,x:cx,y:cy+12,w:r*82,h:r*49+15})}
- // Labels are laid out after geometry so the selected reading stays legible.
- const boxes=[];for(const i of [selected,...order.filter(n=>n!==selected)]){const u=units[i],focus=i===selected,label=u.name+(focus?'  '+latency(i)+' ms':'');ctx.font=(focus?'600 ':'')+'19px "EB Garamond", Georgia, serif';const width=ctx.measureText(label).width+20,[px,py]=proj(u.x,u.y,.55+u.layers*.28);const left=Math.max(4,Math.min(716-width,px-width/2));let top=py-48;while(boxes.some(b=>left<b.x+b.w+3&&left+width>b.x-3&&top<b.y+29&&top+26>b.y))top-=29;boxes.push({x:left,y:top,w:width});stroke([[px,py-2],[px,top+25]],'#7185a6',.8);ctx.beginPath();ctx.roundRect(left,top,width,25,5);ctx.fillStyle=delayed(i)?'#ffe0bf':focus?'#c9dbff':'#1c2b43';ctx.fill();ctx.strokeStyle=delayed(i)?slowPath:focus?normalPath:'#5b6e8d';ctx.stroke();ctx.fillStyle=focus||delayed(i)?'#1e2b42':'#edf2fd';ctx.textAlign='left';ctx.fillText(label,left+10,top+17);hits.push({i,x:left+width/2,y:top+12,w:width/2,h:13})}}
+function deltaText(i){
+ if(!delayed(i))return '';
+ const pct=i===1?980:450;
+ return ' (↑ +'+pct+'%)';
+}
+function poly(pts,fill,strokeColor,lw=1){
+ ctx.beginPath();
+ pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+ ctx.closePath();
+ if(fill){ctx.fillStyle=fill;ctx.fill();}
+ if(strokeColor){ctx.strokeStyle=strokeColor;ctx.lineWidth=lw;ctx.stroke();}
+}
+function linePath(pts){
+ ctx.beginPath();
+ pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+}
+function lerp2(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function quadPt(p0,p1,p2,p3,u,v){
+ return lerp2(lerp2(p0,p1,u),lerp2(p3,p2,u),v);
+}
+function drawFloorGrid(){
+ ctx.save();
+ ctx.lineWidth=.8;
+ for(let g=-9;g<=9;g++){
+  const alpha=Math.max(0.02,0.11-Math.abs(g)*0.009);
+  ctx.strokeStyle=`rgba(56,139,253,${alpha})`;
+  linePath([proj(g,-7,-.36),proj(g,7,-.36)]);ctx.stroke();
+  linePath([proj(-9,g,-.36),proj(9,g,-.36)]);ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawBoard(){
+ const pts=[[-5.0,-2.35],[3.45,-2.35],[5.1,-0.75],[5.1,2.45],[4.25,3.25],[-4.15,3.25],[-5.0,2.45]];
+ const bot=pts.map(([x,y])=>proj(x,y,-.34));
+ const mid=pts.map(([x,y])=>proj(x,y,-.17));
+ const top=pts.map(([x,y])=>proj(x,y,0));
+ // Deep shadow + neon cyan underglow around platform
+ ctx.save();
+ ctx.shadowColor='rgba(0,196,255,0.52)';
+ ctx.shadowBlur=32;
+ ctx.shadowOffsetY=10;
+ poly(bot,'#050c18');
+ ctx.restore();
+ // Glowing cyan bottom rim
+ ctx.save();
+ ctx.shadowColor='#00d2ff';
+ ctx.shadowBlur=16;
+ poly(bot,null,'rgba(56,189,248,0.85)',2.4);
+ ctx.restore();
+ // Side skirt of board
+ for(let i=0;i<pts.length;i++){
+  const j=(i+1)%pts.length;
+  if(top[j][0]<top[i][0]){
+   const shade=i%2===0?'#152236':'#0f1929';
+   poly([bot[i],bot[j],top[j],top[i]],shade,'rgba(56,189,248,0.22)',1);
+   linePath([mid[i],mid[j]]);ctx.strokeStyle='rgba(56,189,248,0.55)';ctx.lineWidth=1.4;ctx.stroke();
+  }
+ }
+ // Top glossy obsidian deck
+ const grad=ctx.createLinearGradient(120,160,840,480);
+ grad.addColorStop(0,'#1b2940');
+ grad.addColorStop(.5,'#101a2c');
+ grad.addColorStop(1,'#18253a');
+ poly(top,grad,'rgba(125,211,252,0.42)',1.3);
+ // Subtle circuit trace accents etched on deck
+ ctx.save();
+ ctx.strokeStyle='rgba(96,165,250,0.13)';
+ ctx.lineWidth=1;
+ for(let i=-4;i<=3;i++){
+  linePath([proj(i,-2.0,.01),proj(i,-1.4,.01),proj(i+.35,-1.05,.01)]);ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawConduits(){
+ const pulse=animPhase;
+ for(const c of conduits){
+  const hot=c.hotOn();
+  const p=c.pts.map(([x,y])=>proj(x,y,.03));
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  // Recessed dark track
+  linePath(p);ctx.strokeStyle='#060d18';ctx.lineWidth=12;ctx.stroke();
+  // Outer neon bloom
+  ctx.shadowColor=hot?'#ff3b30':'#00d4ff';
+  ctx.shadowBlur=18;
+  linePath(p);ctx.strokeStyle=hot?'rgba(255,75,45,0.45)':'rgba(0,212,255,0.38)';ctx.lineWidth=8;ctx.stroke();
+  // Core neon tube
+  linePath(p);ctx.strokeStyle=hot?'#ff6b4a':'#38bdf8';ctx.lineWidth=3.6;ctx.stroke();
+  // Bright inner filament
+  ctx.shadowBlur=0;
+  linePath(p);ctx.strokeStyle=hot?'#ffe3cc':'#e0f7ff';ctx.lineWidth=1.4;ctx.stroke();
+  // Compute total path length for smooth animated orbs
+  const segs=[];let total=0;
+  for(let i=0;i<p.length-1;i++){
+   const len=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);
+   segs.push({a:p[i],b:p[i+1],len,start:total});
+   total+=len;
+  }
+  const orbs=4;
+  for(let k=0;k<orbs;k++){
+   const dist=((pulse*(hot?0.35:0.55)+k/orbs)%1)*total;
+   const seg=segs.find(s=>dist>=s.start&&dist<=s.start+s.len)||segs[segs.length-1];
+   const t=seg.len?(dist-seg.start)/seg.len:0;
+   const ox=seg.a[0]+(seg.b[0]-seg.a[0])*t,oy=seg.a[1]+(seg.b[1]-seg.a[1])*t;
+   ctx.save();
+   ctx.shadowColor=hot?'#ff453a':'#00e5ff';
+   ctx.shadowBlur=14;
+   ctx.fillStyle=hot?'#ff9f43':'#7dd3fc';
+   ctx.beginPath();ctx.arc(ox,oy,4.6,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#ffffff';
+   ctx.beginPath();ctx.arc(ox,oy,2.1,0,Math.PI*2);ctx.fill();
+   ctx.restore();
+  }
+  ctx.restore();
+ }
+}
+function drawPedestal(x,y,r,accent){
+ const pr=r*1.26,b=pr*.22;
+ const shape=[[-pr+b,-pr],[pr-b,-pr],[pr,-pr+b],[pr,pr-b],[pr-b,pr],[-pr+b,pr],[-pr,pr-b],[-pr,-pr+b]];
+ const bot=shape.map(([a,c])=>proj(x+a,y+c,.01));
+ const top=shape.map(([a,c])=>proj(x+a,y+c,.13));
+ ctx.save();
+ ctx.shadowColor=accent;
+ ctx.shadowBlur=22;
+ poly(bot,null,accent,2.2);
+ ctx.restore();
+ for(let i=0;i<8;i++){
+  const j=(i+1)%8;
+  if(top[j][0]<top[i][0])poly([bot[i],bot[j],top[j],top[i]],i%2?'#223149':'#172235','rgba(148,163,184,0.28)',.8);
+ }
+ poly(top,'#2b3b54',accent,1.2);
+}
+function drawRack(u,i){
+ const {x,y,r,h}=u;
+ const isGw=u.kind==='gateway';
+ const isCrit=isGw&&delayed(i);
+ const isWarn=!isGw&&delayed(i);
+ const accent=isCrit?'#ff4d3d':isWarn?'#f59e0b':'#38bdf8';
+ const ledGlow=isCrit?'#ff7b29':isWarn?'#fb923c':'#22d3ee';
+ const ledCore=isCrit?'#ffe0b2':isWarn?'#ffedd5':'#cffafe';
+ drawPedestal(x,y,r,accent);
+
+ const z0=.14,z1=z0+h;
+ // 4 main corners of box (counter-clockwise in world XY)
+ const corners=[[-r,-r],[r,-r],[r,r],[-r,r]];
+ const top=corners.map(([a,b])=>proj(x+a,y+b,z1));
+ const bot=corners.map(([a,b])=>proj(x+a,y+b,z0));
+ // Determine visible front faces (clockwise corners -> front faces go right-to-left: top[n][0] < top[f][0])
+ const visible=[];
+ for(let f=0;f<4;f++){
+  const n=(f+1)%4;
+  if(top[n][0]<top[f][0]){
+   const cx=(top[f][0]+top[n][0])/2;
+   visible.push({f,n,cx,p0:top[n],p1:top[f],p2:bot[f],p3:bot[n]});
+  }
+ }
+ // Sort visible faces left-to-right so left face = rack bays, right face = side panel
+ visible.sort((a,b)=>a.cx-b.cx);
+ visible.forEach((face,idx)=>{
+  const isFront=idx===0;
+  const g=ctx.createLinearGradient(face.p0[0],face.p0[1],face.p2[0],face.p2[1]);
+  if(isFront){
+   g.addColorStop(0,'#465872');g.addColorStop(.18,'#243247');g.addColorStop(1,'#131c2e');
+  }else{
+   g.addColorStop(0,'#32425a');g.addColorStop(.2,'#192438');g.addColorStop(1,'#0c1424');
+  }
+  poly([face.p0,face.p1,face.p2,face.p3],g,'rgba(186,214,250,0.34)',1.2);
+  if(isFront){
+   // Dark inner bezel frame
+   const b0=quadPt(face.p0,face.p1,face.p2,face.p3,.09,.10);
+   const b1=quadPt(face.p0,face.p1,face.p2,face.p3,.91,.10);
+   const b2=quadPt(face.p0,face.p1,face.p2,face.p3,.91,.91);
+   const b3=quadPt(face.p0,face.p1,face.p2,face.p3,.09,.91);
+   poly([b0,b1,b2,b3],'#080e1a','rgba(148,163,184,0.22)',.8);
+   // 3 glowing server rack bays
+   const bays=3;
+   for(let b=0;b<bays;b++){
+    const v0=.14+b*.26,v1=v0+.19;
+    const s0=quadPt(face.p0,face.p1,face.p2,face.p3,.14,v0);
+    const s1=quadPt(face.p0,face.p1,face.p2,face.p3,.86,v0);
+    const s2=quadPt(face.p0,face.p1,face.p2,face.p3,.86,v1);
+    const s3=quadPt(face.p0,face.p1,face.p2,face.p3,.14,v1);
+    poly([s0,s1,s2,s3],'#111c2e','rgba(100,116,139,0.25)',.7);
+    // Tiny indicator dots on left of bay
+    for(let d=0;d<2;d++){
+     const dp=quadPt(face.p0,face.p1,face.p2,face.p3,.21+d*.07,(v0+v1)/2);
+     ctx.fillStyle=ledGlow;ctx.beginPath();ctx.arc(dp[0],dp[1],isGw?2.2:1.6,0,Math.PI*2);ctx.fill();
+    }
+    // Glowing horizontal LED bar on right of bay
+    const l0=quadPt(face.p0,face.p1,face.p2,face.p3,.38,v0+.06);
+    const l1=quadPt(face.p0,face.p1,face.p2,face.p3,.80,v0+.06);
+    const l2=quadPt(face.p0,face.p1,face.p2,face.p3,.80,v1-.06);
+    const l3=quadPt(face.p0,face.p1,face.p2,face.p3,.38,v1-.06);
+    ctx.save();
+    ctx.shadowColor=ledGlow;ctx.shadowBlur=12;
+    poly([l0,l1,l2,l3],ledGlow);
+    ctx.shadowBlur=0;
+    const c0=lerp2(l0,l3,.32),c1=lerp2(l1,l2,.32);
+    linePath([c0,c1]);ctx.strokeStyle=ledCore;ctx.lineWidth=isGw?1.7:1.2;ctx.stroke();
+    ctx.restore();
+   }
+  }else if(isGw&&isCrit){
+   // Glowing recessed warning triangle panel on Gateway side during incident!
+   const w0=quadPt(face.p0,face.p1,face.p2,face.p3,.12,.14);
+   const w1=quadPt(face.p0,face.p1,face.p2,face.p3,.88,.14);
+   const w2=quadPt(face.p0,face.p1,face.p2,face.p3,.88,.84);
+   const w3=quadPt(face.p0,face.p1,face.p2,face.p3,.12,.84);
+   poly([w0,w1,w2,w3],'rgba(55,15,12,0.55)','rgba(255,107,74,0.45)',1.1);
+   const tTop=quadPt(face.p0,face.p1,face.p2,face.p3,.50,.27);
+   const tLeft=quadPt(face.p0,face.p1,face.p2,face.p3,.26,.69);
+   const tRight=quadPt(face.p0,face.p1,face.p2,face.p3,.74,.69);
+   ctx.save();
+   ctx.shadowColor='#ff4d3d';ctx.shadowBlur=16;
+   poly([tTop,tRight,tLeft],'rgba(255,87,51,0.22)','#ff9f43',2.2);
+   // Exclamation mark inside triangle
+   const ex1=quadPt(face.p0,face.p1,face.p2,face.p3,.50,.40);
+   const ex2=quadPt(face.p0,face.p1,face.p2,face.p3,.50,.55);
+   const exDot=quadPt(face.p0,face.p1,face.p2,face.p3,.50,.62);
+   linePath([ex1,ex2]);ctx.strokeStyle='#ffe8cc';ctx.lineWidth=2.5;ctx.lineCap='round';ctx.stroke();
+   ctx.fillStyle='#ffe8cc';ctx.beginPath();ctx.arc(exDot[0],exDot[1],1.8,0,Math.PI*2);ctx.fill();
+   ctx.restore();
+  }else{
+   // Subtle metallic side ventilation panel
+   const p0=quadPt(face.p0,face.p1,face.p2,face.p3,.15,.16);
+   const p1=quadPt(face.p0,face.p1,face.p2,face.p3,.85,.16);
+   const p2=quadPt(face.p0,face.p1,face.p2,face.p3,.85,.84);
+   const p3=quadPt(face.p0,face.p1,face.p2,face.p3,.15,.84);
+   poly([p0,p1,p2,p3],'rgba(11,19,34,0.5)','rgba(148,163,184,0.18)',.9);
+  }
+ });
+
+ // Brushed metallic top lid
+ const tg=ctx.createLinearGradient(top[0][0],top[0][1],top[2][0],top[2][1]);
+ tg.addColorStop(0,'#9fb2ca');tg.addColorStop(.5,'#5e718b');tg.addColorStop(1,'#3a4c66');
+ poly(top,tg,'rgba(226,238,255,0.6)',1.3);
+
+ // Raised top cap + glowing energy pad on Gateway (or subtle cap on racks)
+ const cr=r*(isGw?.70:.56),cz=z1+(isGw?.16:.08);
+ const capTop=corners.map(([a,b])=>proj(x+a*(cr/r),y+b*(cr/r),cz));
+ const capBot=corners.map(([a,b])=>proj(x+a*(cr/r),y+b*(cr/r),z1));
+ for(let f=0;f<4;f++){
+  const n=(f+1)%4;
+  if(capTop[n][0]<capTop[f][0])poly([capBot[f],capBot[n],capTop[n],capTop[f]],'#33445d','rgba(186,214,250,0.3)',.8);
+ }
+ if(isGw){
+  const glowFill=isCrit?'rgba(255,77,61,0.72)':'rgba(56,189,248,0.28)';
+  ctx.save();
+  ctx.shadowColor=isCrit?'#ff3b30':'#38bdf8';
+  ctx.shadowBlur=isCrit?28:14;
+  poly(capTop,glowFill,isCrit?'#ffb088':'#7dd3fc',1.8);
+  const inner=corners.map(([a,b])=>proj(x+a*(cr/r)*.68,y+b*(cr/r)*.68,cz+.01));
+  poly(inner,isCrit?'rgba(255,154,118,0.55)':'rgba(125,211,252,0.25)',isCrit?'#ffe6d5':'#bae6fd',1.2);
+  ctx.restore();
+ }else{
+  poly(capTop,'#465872','rgba(203,213,225,0.4)',.9);
+ }
+ const [cx,cy]=proj(x,y,cz+.05);
+ hits.push({i,x:cx,y:cy+28,w:r*88,h:h*42+20});
+}
+function drawDatabase(u,i){
+ const {x,y,r,h}=u;
+ const accent='#38bdf8';
+ drawPedestal(x,y,r,accent);
+ const z0=.14,z1=z0+h,N=28;
+ const topPts=[],botPts=[];
+ for(let k=0;k<N;k++){
+  const a=(k/N)*Math.PI*2;
+  topPts.push(proj(x+Math.cos(a)*r,y+Math.sin(a)*r,z1));
+  botPts.push(proj(x+Math.cos(a)*r,y+Math.sin(a)*r,z0));
+ }
+ // Draw front cylindrical body segments
+ const [dbCx]=proj(x,y,z1);
+ for(let k=0;k<N;k++){
+  const n=(k+1)%N;
+  if(topPts[n][0]<topPts[k][0]){
+   const midX=(topPts[k][0]+topPts[n][0])/2;
+   const norm=(midX-dbCx)/(r*76);
+   const shade=.22+.62*Math.max(0,1-Math.abs(norm+.28)*1.15);
+   const R=Math.round(28+shade*115),G=Math.round(44+shade*128),B=Math.round(68+shade*140);
+   poly([topPts[k],topPts[n],botPts[n],botPts[k]],`rgb(${R},${G},${B})`);
+  }
+ }
+ // Glowing cyan horizontal cylinder rings
+ ctx.save();
+ ctx.shadowColor='#00d4ff';ctx.shadowBlur=10;
+ for(const frac of [.28,.54,.80]){
+  const z=z0+h*frac;
+  ctx.beginPath();let started=false;
+  for(let k=0;k<N;k++){
+   const a=(k/N)*Math.PI*2,aNext=((k+1)/N)*Math.PI*2;
+   const p1=proj(x+Math.cos(a)*r*1.01,y+Math.sin(a)*r*1.01,z);
+   const p2=proj(x+Math.cos(aNext)*r*1.01,y+Math.sin(aNext)*r*1.01,z);
+   if(p2[0]<p1[0]){
+    if(!started){ctx.moveTo(p1[0],p1[1]);started=true;}
+    ctx.lineTo(p2[0],p2[1]);
+   }else{started=false;}
+  }
+  ctx.strokeStyle='#38bdf8';ctx.lineWidth=2.5;ctx.stroke();
+ }
+ ctx.restore();
+ // Metallic top ellipse
+ const [tx,ty]=proj(x,y,z1);
+ const tg=ctx.createLinearGradient(tx-r*60,ty-20,tx+r*60,ty+20);
+ tg.addColorStop(0,'#cbd5e1');tg.addColorStop(.5,'#7c91ab');tg.addColorStop(1,'#3c4e68');
+ poly(topPts,tg,'#bae6fd',1.5);
+ hits.push({i,x:tx,y:ty+36,w:r*86,h:h*42+20});
+}
+function drawCallouts(order){
+ const boxes=[];
+ // Position cards cleanly above every node (selected/critical prioritized)
+ const priority=[selected,...order.filter(n=>n!==selected)];
+ const placed=new Map();
+ for(const i of priority){
+  const u=units[i];
+  const isCrit=i===1&&delayed(i);
+  const isWarn=i>1&&delayed(i);
+  const focus=i===selected;
+  const latStr=latency(i)+' ms';
+  const dStr=deltaText(i);
+  ctx.font='600 16px system-ui,-apple-system,sans-serif';
+  const wTitle=ctx.measureText(u.name).width+30;
+  ctx.font='500 14px system-ui,-apple-system,sans-serif';
+  const wSub=ctx.measureText(latStr+dStr).width+12;
+  const bw=Math.max(122,Math.ceil(Math.max(wTitle,wSub)+20));
+  const bh=54;
+  const [px,py]=proj(u.x,u.y,u.h+(u.kind==='gateway'?.34:.24));
+  let left=Math.max(10,Math.min(W-bw-10,px-bw/2));
+  let top=Math.max(10,py-bh-36);
+  while(boxes.some(b=>left<b.x+b.w+8&&left+bw+8>b.x&&top<b.y+b.h+8&&top+bh+8>b.y)){
+   top-=bh+10;
+   if(top<8){top=8;left=Math.min(W-bw-10,left+bw+10);break;}
+  }
+  boxes.push({x:left,y:top,w:bw,h:bh});
+  placed.set(i,{left,top,bw,bh,px,py,isCrit,isWarn,focus,latStr,dStr});
+ }
+ for(const i of order){
+  const u=units[i],c=placed.get(i);
+  const borderColor=c.isCrit?'rgba(255,92,72,0.88)':c.isWarn?'rgba(245,158,11,0.82)':c.focus?'rgba(56,189,248,0.92)':'rgba(125,162,212,0.45)';
+  const bgColor=c.isCrit?'rgba(48,14,18,0.90)':c.isWarn?'rgba(38,24,14,0.88)':'rgba(10,18,34,0.86)';
+  // Vertical stem from server top to card bottom
+  ctx.save();
+  linePath([[c.px,c.py],[c.px,c.top+c.bh]]);
+  ctx.strokeStyle=borderColor;ctx.lineWidth=c.focus||c.isCrit?1.6:1.1;ctx.stroke();
+  // Glassmorphic card
+  if(c.isCrit||c.focus){
+   ctx.shadowColor=c.isCrit?'rgba(255,77,61,0.5)':'rgba(56,189,248,0.35)';
+   ctx.shadowBlur=18;
+  }
+  ctx.beginPath();ctx.roundRect(c.left,c.top,c.bw,c.bh,9);
+  ctx.fillStyle=bgColor;ctx.fill();
+  ctx.strokeStyle=borderColor;ctx.lineWidth=c.focus||c.isCrit?1.6:1.1;ctx.stroke();
+  ctx.restore();
+  // Status icon (warning triangle for critical Gateway, glowing dot for others)
+  const ix=c.left+17,iy=c.top+19;
+  if(c.isCrit){
+   ctx.save();
+   ctx.fillStyle='#ff5a47';
+   ctx.beginPath();ctx.moveTo(ix,iy-7);ctx.lineTo(ix+7,iy+5);ctx.lineTo(ix-7,iy+5);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#1f090a';ctx.font='800 10px system-ui,sans-serif';ctx.textAlign='center';ctx.fillText('!',ix,iy+3.5);
+   ctx.restore();
+  }else{
+   const dotColor=c.isWarn?'#fbbf24':'#4ade80';
+   ctx.save();
+   ctx.shadowColor=dotColor;ctx.shadowBlur=8;
+   ctx.fillStyle=dotColor;ctx.beginPath();ctx.arc(ix,iy,4.6,0,Math.PI*2);ctx.fill();
+   ctx.restore();
+  }
+  // Title
+  ctx.textAlign='left';
+  ctx.font='600 16px system-ui,-apple-system,sans-serif';
+  ctx.fillStyle='#f8fafc';
+  ctx.fillText(u.name,c.left+30,c.top+24);
+  // Metric readout + delta
+  ctx.font='500 14px system-ui,-apple-system,sans-serif';
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillText(c.latStr,c.left+30,c.top+43);
+  if(c.dStr){
+   const lw=ctx.measureText(c.latStr).width;
+   ctx.fillStyle=c.isCrit?'#ff8070':'#fbbf24';
+   ctx.font='600 13.5px system-ui,-apple-system,sans-serif';
+   ctx.fillText(c.dStr,c.left+30+lw,c.top+43);
+  }
+  hits.push({i,x:c.left+c.bw/2,y:c.top+c.bh/2,w:c.bw/2,h:c.bh/2});
+ }
+}
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const d=Math.min(devicePixelRatio||1,2);
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){
+  canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ }
+ ctx.resetTransform();
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ const scale=Math.min(canvas.width/W,canvas.height/H);
+ ctx.setTransform(scale,0,0,scale,(canvas.width-W*scale)/2,(canvas.height-H*scale)/2);
+ hits=[];
+ drawFloorGrid();
+ drawBoard();
+ drawConduits();
+ const order=units.map((_,i)=>i).sort((a,b)=>proj(units[a].x,units[a].y)[1]-proj(units[b].x,units[b].y)[1]);
+ for(const i of order){
+  if(units[i].kind==='db')drawDatabase(units[i],i);
+  else drawRack(units[i],i);
+ }
+ drawCallouts(order);
+}
+
 const timelineEvents = document.querySelectorAll('.chapter');
 const demoButton = byId('replay');
 const gatewayReading = byId('gateway-latency');
@@ -254,15 +640,15 @@ const playbackRate = 2;
 
 function sync() {
   const t = Math.floor(seconds);
-  byId('reading').textContent = units[selected].name + ' · ' + latency(selected) + ' ms';
-  gatewayReading.textContent = latency(1) + ' ms';
+  byId('reading').textContent = units[selected].name + ' · ' + latency(selected) + ' ms' + deltaText(selected);
+  gatewayReading.textContent = latency(1) + ' ms' + deltaText(1);
   gatewayReading.dataset.elevated = delayed(1);
   plotCursor.setAttribute('x1', t * 5);
   plotCursor.setAttribute('x2', t * 5);
   byId('status').textContent = t < 18 ? 'All services healthy' :
-    t < 24 ? 'Gateway latency elevated' :
-    t < 43 ? 'Both downstream apps delayed' :
-    t < 48 ? 'Downstream apps recovering' : 'All services recovered';
+    t < 24 ? 'Gateway latency elevated (+980%)' :
+    t < 43 ? 'Gateway critical · Downstream App A degraded (+450%)' :
+    t < 48 ? 'Gateway recovered · App A returning to baseline' : 'All services healthy';
   device.setAttribute('aria-description', units[selected].name + ' latency ' + latency(selected) + ' milliseconds');
   timelineEvents.forEach((button, i) => {
     button.setAttribute('aria-pressed', t >= Number(button.dataset.time) && t < [24, 48, replayDuration][i]);
@@ -273,8 +659,9 @@ function sync() {
 function tick(now) {
   const lastSecond = Math.floor(seconds);
   if (previous !== null) {
-    const elapsed = Math.max(0, now - previous) * playbackRate / 1000;
-    seconds = (seconds + elapsed) % replayDuration;
+    const dt = Math.max(0, now - previous) / 1000;
+    animPhase += dt;
+    seconds = (seconds + dt * playbackRate) % replayDuration;
   }
   previous = now;
   if (lastSecond !== Math.floor(seconds)) sync();
@@ -311,9 +698,12 @@ timelineEvents.forEach((button, i) => {
     canvas.scrollIntoView({block:'nearest', behavior:reduced.matches ? 'instant' : 'smooth'});
   };
 });
-canvas.onpointerdown=e=>{drag={x:e.clientX,a:angle,moved:false};canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>3)drag.moved=true;if(drag.moved){angle=drag.a+dx*.009;draw()}};
-canvas.onpointerup=e=>{if(drag&&!drag.moved){const box=canvas.getBoundingClientRect(),scale=Math.min(box.width/720,box.height/455),x=(e.clientX-box.left-(box.width-720*scale)/2)/scale,y=(e.clientY-box.top-(box.height-455*scale)/2)/scale;const hit=hits.slice().reverse().find(h=>Math.abs(x-h.x)<=h.w&&Math.abs(y-h.y)<=h.h);if(hit)inspect(hit.i)}drag=null};canvas.onpointercancel=()=>drag=null;
-canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();angle=e.key==='Home'?.57:angle+(e.key==='ArrowLeft'?-.12:.12);draw()}};new ResizeObserver(draw).observe(canvas);
+canvas.onpointerdown=e=>{drag={x:e.clientX,a:angle,moved:false};canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>3)drag.moved=true;if(drag.moved){angle=drag.a+dx*.008;draw()}};
+canvas.onpointerup=e=>{if(drag&&!drag.moved){const box=canvas.getBoundingClientRect(),scale=Math.min(box.width/W,box.height/H),x=(e.clientX-box.left-(box.width-W*scale)/2)/scale,y=(e.clientY-box.top-(box.height-H*scale)/2)/scale;const hit=hits.slice().reverse().find(h=>Math.abs(x-h.x)<=h.w&&Math.abs(y-h.y)<=h.h);if(hit)inspect(hit.i)}drag=null};
+canvas.onpointercancel=()=>drag=null;
+canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home'].includes(e.key)){e.preventDefault();angle=e.key==='Home'?.50:angle+(e.key==='ArrowLeft'?-.12:.12);draw()}};
+new ResizeObserver(draw).observe(canvas);
 Promise.all([
   document.fonts.load('19px "EB Garamond"'),
   document.fonts.load('600 19px "EB Garamond"')
