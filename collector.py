@@ -19,18 +19,18 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import psutil
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request as FastAPIRequest
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
 from contract import Envelope, HeartbeatPayload
-from app_monitor import probe, target_address
+from app_monitor import is_lan_windows_probe, probe, target_address
 
 AGENT_VERSION = "1.0.0"
 SECRET_PATTERNS = [
-    ("password", re.compile(r"(?i)\b(password|passwd|pwd)\s*[:=]\s*([^\s,;\"']+)")),
-    ("api_key", re.compile(r"(?i)\b(api[_-]?key|secret|token|auth[_-]?token)\s*[:=]\s*([^\s,;\"']+)")),
+    ("password", re.compile(r"""(?i)(["']?)\b(password|passwd|pwd)\1\s*[:=]\s*(["']?)([^\s,;"'}\]]+)\3""")),
+    ("api_key", re.compile(r"""(?i)(["']?)\b(api[_-]?key|secret|token|auth[_-]?token)\1\s*[:=]\s*(["']?)([^\s,;"'}\]]+)\3""")),
     ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9\-._~+/]+=*")),
     ("prefixed_key", re.compile(r"\b(?:sk|pk|ghp|gho|xoxb|AKIA)[A-Za-z0-9_\-]{8,}\b")),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
@@ -47,7 +47,10 @@ def scrub_secrets(raw_text: str) -> tuple[str, list[str]]:
         if pattern.search(redacted):
             found.append(label)
             if label in ("password", "api_key"):
-                redacted = pattern.sub(lambda m: f"{m.group(1)}=[REDACTED:{label.upper()}]", redacted)
+                redacted = pattern.sub(
+                    lambda m: f"{m.group(1)}{m.group(2)}{m.group(1)}:{m.group(3)}[REDACTED:{label.upper()}]{m.group(3)}",
+                    redacted,
+                )
             else:
                 redacted = pattern.sub(f"[REDACTED:{label.upper()}]", redacted)
     return redacted, found
@@ -197,7 +200,7 @@ def live(stop):
 
 def probe_app(target):
     token = os.environ.get("MONITOR_RELAY_TOKEN")
-    if not token:
+    if not token or not is_lan_windows_probe(target):
         return probe(target)
     target_address(target)
     request = Request("http://host.docker.internal:8788/probe",
@@ -314,6 +317,133 @@ def raw_ingest(event: RawLogEvent):
     return {
         "payload_id": payload_id,
         "received_at": received_at,
+        "secrets_blocked": secrets_found,
+        "redacted_preview": redacted,
+        "outbound_body": row[0].decode() if row else "",
+        "sha256": row[1] if row else "",
+    }
+
+
+JSON_METRIC_ALIASES = {
+    "cpu": ("cpu_pct", 0.0, 100.0),
+    "cpu_pct": ("cpu_pct", 0.0, 100.0),
+    "cpu_percent": ("cpu_pct", 0.0, 100.0),
+    "cpu_usage": ("cpu_pct", 0.0, 100.0),
+    "memory": ("memory_pct", 0.0, 100.0),
+    "mem": ("memory_pct", 0.0, 100.0),
+    "memory_pct": ("memory_pct", 0.0, 100.0),
+    "memory_percent": ("memory_pct", 0.0, 100.0),
+    "ram_pct": ("memory_pct", 0.0, 100.0),
+    "disk": ("disk_pct", 0.0, 100.0),
+    "disk_pct": ("disk_pct", 0.0, 100.0),
+    "disk_percent": ("disk_pct", 0.0, 100.0),
+    "storage_pct": ("disk_pct", 0.0, 100.0),
+    "latency": ("app_http_ms", 0.0, None),
+    "latency_ms": ("app_http_ms", 0.0, None),
+    "response_ms": ("app_http_ms", 0.0, None),
+    "duration_ms": ("app_http_ms", 0.0, None),
+    "app_http_ms": ("app_http_ms", 0.0, None),
+    "rtt": ("rtt_ms", 0.0, None),
+    "rtt_ms": ("rtt_ms", 0.0, None),
+    "ping_ms": ("rtt_ms", 0.0, None),
+    "packet_loss": ("packet_loss_pct", 0.0, 100.0),
+    "packet_loss_pct": ("packet_loss_pct", 0.0, 100.0),
+    "bandwidth": ("bandwidth_bps", 0.0, None),
+    "bandwidth_bps": ("bandwidth_bps", 0.0, None),
+    "bytes_per_sec": ("bandwidth_bps", 0.0, None),
+}
+
+AUTH_FAIL_RE = re.compile(r"(?i)(failed\s+login|invalid\s+password|auth(?:entication)?\s+fail|unauthorized|401)")
+ERROR_LOG_RE = re.compile(r"(?i)\b(500|502|503|504|critical|fatal|unhandled\s+exception|service\s+down|outage)\b")
+INLINE_METRIC_PATTERNS = [
+    ("cpu_pct", re.compile(r"(?i)\bcpu(?:_pct)?\s*[:=]\s*(\d+(?:\.\d+)?)%?"), 100.0),
+    ("memory_pct", re.compile(r"(?i)\b(?:memory|mem|ram)(?:_pct)?\s*[:=]\s*(\d+(?:\.\d+)?)%?"), 100.0),
+    ("disk_pct", re.compile(r"(?i)\bdisk(?:_pct)?\s*[:=]\s*(\d+(?:\.\d+)?)%?"), 100.0),
+    ("app_http_ms", re.compile(r"(?i)\b(?:latency|response_ms|duration)\s*[:=]\s*(\d+(?:\.\d+)?)\s*(?:ms)?"), None),
+    ("rtt_ms", re.compile(r"(?i)\brtt(?:_ms)?\s*[:=]\s*(\d+(?:\.\d+)?)\s*(?:ms)?"), None),
+]
+
+
+def extract_universal_metrics(raw_text: str, parsed_json: dict | None, source: str) -> dict[str, float | int]:
+    values: dict[str, float | int] = {}
+    if isinstance(parsed_json, dict):
+        for key, raw_val in parsed_json.items():
+            lower_key = str(key).lower()
+            if lower_key in JSON_METRIC_ALIASES and isinstance(raw_val, (int, float)) and not isinstance(raw_val, bool):
+                metric, lo, hi = JSON_METRIC_ALIASES[lower_key]
+                num = max(lo, float(raw_val))
+                if hi is not None:
+                    num = min(hi, num)
+                values[metric] = round(num, 3)
+            elif lower_key in ("status", "status_code", "http_status") and isinstance(raw_val, int):
+                values["app_up"] = int(200 <= raw_val < 500)
+                if raw_val == 401:
+                    values["_auth_fail"] = 1
+            elif lower_key in ("up", "healthy", "service_up", "app_up") and isinstance(raw_val, (bool, int)):
+                values["service_up"] = 1 if raw_val else 0
+
+    for metric, pat, hi in INLINE_METRIC_PATTERNS:
+        if metric not in values:
+            match = pat.search(raw_text)
+            if match:
+                num = float(match.group(1))
+                if hi is not None:
+                    num = min(hi, num)
+                values[metric] = round(max(0.0, num), 3)
+
+    is_auth_fail = bool(values.pop("_auth_fail", 0)) or bool(AUTH_FAIL_RE.search(raw_text))
+    if is_auth_fail:
+        now_m = monotonic()
+        with AUTH_FAIL_LOCK:
+            bucket = AUTH_FAIL_TIMESTAMPS.setdefault(source, [])
+            bucket.append(now_m)
+            bucket[:] = [t for t in bucket if now_m - t <= 30.0]
+            values["auth_failures_30s"] = len(bucket)
+    elif not values:
+        values["service_up"] = 0 if ERROR_LOG_RE.search(raw_text) else 1
+    return values
+
+
+@app.post("/api/universal-ingest", status_code=202)
+async def universal_ingest(request: FastAPIRequest, source: str | None = None):
+    raw_bytes = await request.body()
+    if not raw_bytes or len(raw_bytes) > 65536:
+        raise HTTPException(400, "Body must be between 1 byte and 64 KiB")
+    raw_text = raw_bytes.decode("utf-8", errors="replace").strip()
+    if not raw_text:
+        raise HTTPException(400, "Empty event body")
+    parsed_json = None
+    try:
+        candidate = json.loads(raw_text)
+        if isinstance(candidate, dict):
+            parsed_json = candidate
+    except ValueError:
+        pass
+
+    resolved_source = (
+        source
+        or request.headers.get("x-gitmas-source")
+        or (str(parsed_json.get("source") or parsed_json.get("service") or parsed_json.get("app") or "") if parsed_json else "")
+        or "live:collector"
+    ).strip()[:120] or "live:collector"
+
+    received_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    redacted, secrets_found = scrub_secrets(raw_text)
+    values = extract_universal_metrics(raw_text, parsed_json, resolved_source)
+
+    with closing(database()) as db:
+        payload_id = produce(db, resolved_source, values)
+        row = db.execute("SELECT body, digest FROM outbox WHERE id = ?", (payload_id,)).fetchone()
+        with db:
+            db.execute(
+                "INSERT INTO local_raw (received_at, source, raw_text, redacted_text, secrets_found, payload_id) VALUES (?, ?, ?, ?, ?, ?)",
+                (received_at, resolved_source, raw_text, redacted, json.dumps(secrets_found), payload_id),
+            )
+    return {
+        "payload_id": payload_id,
+        "source": resolved_source,
+        "received_at": received_at,
+        "extracted_metrics": values,
         "secrets_blocked": secrets_found,
         "redacted_preview": redacted,
         "outbound_body": row[0].decode() if row else "",

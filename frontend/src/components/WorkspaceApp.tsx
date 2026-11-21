@@ -441,10 +441,10 @@ export function WorkspaceApp() {
         body: JSON.stringify({url: monitorUrl.trim() || null}),
       });
       setMonitorUrl(url ?? '');
-      setMonitorStatus(url ? 'Saved. Gitmas will check this app in live mode.' : 'App monitoring turned off.');
+      setMonitorStatus(url ? `Saved. Gitmas is now probing ${url} every 2 seconds.` : 'App monitoring turned off.');
     } catch (error) {
       setMonitorStatus(error instanceof Error && error.message === '422'
-        ? 'Use a permitted private Windows app address ending in :8787/health.'
+        ? 'Enter a valid http:// or https:// application URL (for example https://api.github.com or http://localhost:3000/health).'
         : 'Could not save app monitoring.');
     } finally {
       setMonitorBusy(false);
@@ -982,16 +982,43 @@ export function WorkspaceApp() {
                   </div>
                 </section>
                 <section className="gd-card">
-                  <h2>Monitored app</h2>
+                  <h2>Connect Any Application (Universal Real-Time Monitoring)</h2>
+                  <p className="gd-card-sub">
+                    Monitor any live web app, REST API, or local microservice by URL (zero code changes), or push logs &amp; metrics from any language into your Tier 1 Collector.
+                  </p>
                   {preferences?.role === 'admin' ? (
                     <form className="gd-field-stack" onSubmit={saveMonitor}>
-                      <label htmlFor="app-monitor-url">App health address</label>
-                      <input id="app-monitor-url" type="url" value={monitorUrl}
-                             onChange={event => setMonitorUrl(event.target.value)} disabled={!monitorReady} />
-                      <button className="gd-cta-pill" type="submit" disabled={!monitorReady || monitorBusy}>Save app</button>
+                      <label htmlFor="app-monitor-url">Any live HTTP or HTTPS application URL</label>
+                      <input
+                        id="app-monitor-url"
+                        type="url"
+                        value={monitorUrl}
+                        placeholder="https://api.github.com  or  http://localhost:3000/health"
+                        onChange={event => setMonitorUrl(event.target.value)}
+                        disabled={!monitorReady}
+                      />
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <button className="gd-cta-pill" type="submit" disabled={!monitorReady || monitorBusy}>Save &amp; Monitor Live</button>
+                        <button type="button" className="gd-ghost-pill" onClick={() => setMonitorUrl('https://api.github.com')}>Preset: GitHub API</button>
+                        <button type="button" className="gd-ghost-pill" onClick={() => setMonitorUrl('https://example.com')}>Preset: Example.com</button>
+                        <button type="button" className="gd-ghost-pill" onClick={() => setMonitorUrl('')}>Clear</button>
+                      </div>
                     </form>
-                  ) : <p className="gd-card-sub">{monitorUrl || 'No app configured.'}</p>}
-                  {monitorStatus && <p role="status">{monitorStatus}</p>}
+                  ) : <p className="gd-card-sub">{monitorUrl || 'No external app URL configured.'}</p>}
+                  {monitorStatus && <p className="gd-status-note" role="status">{monitorStatus}</p>}
+                  <details className="gd-details" style={{ marginTop: '0.9rem' }}>
+                    <summary>Push Real-Time Metrics or Logs from Any App (cURL / Python / Node.js / Log File)</summary>
+                    <p className="gd-card-sub" style={{ margin: '0.45rem 0' }}>
+                      Any application can POST arbitrary JSON metrics or plain-text logs to <code>http://127.0.0.1:8091/api/universal-ingest</code>. Tier 1 auto-extracts metrics, scrubs all secrets locally, and streams only approved metadata to SaaS.
+                    </p>
+                    <pre style={{ background: 'rgba(15,23,42,0.06)', padding: '0.75rem', borderRadius: '8px', overflowX: 'auto', fontSize: '0.8rem' }}>{`# 1. Push JSON metrics from ANY app (cURL / Python / Node.js / Java / Go):
+curl -X POST http://127.0.0.1:8091/api/universal-ingest \\
+  -H "Content-Type: application/json" \\
+  -d '{"app":"checkout-api","cpu":42.5,"memory":68,"latency_ms":145,"status_code":200,"api_key":"sk-live-secret"}'
+
+# 2. Tail ANY existing app's .log file without changing its code:
+python watch_app.py --log path/to/your-app.log --source checkout-api`}</pre>
+                  </details>
                 </section>
 
                 <section className="gd-card">

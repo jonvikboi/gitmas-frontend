@@ -517,12 +517,16 @@ def fleet(tenant: str = Depends(operator)):
               SELECT source_id, metric, event_at, value, payload_id,
                 row_number() OVER (PARTITION BY source_id, metric ORDER BY event_at DESC, payload_id DESC) AS position
               FROM observations WHERE (metric = 'docker_service_up' OR event_at > now() - interval '10 minutes')
-                AND (metric NOT IN ('app_up', 'app_http_ms') OR EXISTS (
-                    SELECT 1 FROM monitored_apps WHERE url IS NOT NULL AND observations.event_at >= updated_at
-                ))
-                AND (metric = 'docker_service_up' OR source_id = (SELECT source_id FROM primary_source)
+                AND (metric NOT IN ('app_up', 'app_http_ms')
+                    OR source_id <> (SELECT source_id FROM primary_source)
+                    OR EXISTS (
+                        SELECT 1 FROM monitored_apps WHERE url IS NOT NULL AND observations.event_at >= updated_at
+                    ))
+                AND (metric = 'docker_service_up'
+                    OR source_id = (SELECT source_id FROM primary_source)
                     OR source_id IN (SELECT source_id FROM source_dependencies
-                                     WHERE upstream_id = (SELECT source_id FROM primary_source)))
+                                     WHERE upstream_id = (SELECT source_id FROM primary_source))
+                    OR event_at > now() - interval '2 minutes')
             ) AS recent WHERE position <= 120 ORDER BY event_at
             """, (list(upstream),))
         groups = {}
@@ -782,7 +786,7 @@ class WorkspacePreferences(BaseModel):
 
 
 class MonitoredApp(BaseModel):
-    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None
+    url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=256)] | None
 
 
 def monitor_settings(tenant):
@@ -815,7 +819,7 @@ def update_monitor(target: MonitoredApp, request: Request, tenant: str = Depends
         try:
             target_address(target.url)
         except ValueError:
-            raise HTTPException(422, "Enter a Windows laptop URL on the configured Wi-Fi network, on port 8787 ending in /health.") from None
+            raise HTTPException(422, "Enter a valid http:// or https:// application URL (e.g. https://api.github.com or http://localhost:3000/health).") from None
     with database() as conn, conn.cursor() as cursor:
         scope(cursor, tenant)
         cursor.execute(

@@ -1,37 +1,82 @@
 import ipaddress
 import os
-from http.client import HTTPConnection, HTTPException
 from time import perf_counter
-from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit, urlunsplit
+from urllib.request import Request, urlopen
 
-PRIVATE_NETWORKS = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+BLOCKED_NETWORKS = (
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),  # Cloud metadata / link-local
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("224.0.0.0/4"),
+    ipaddress.ip_network("fe80::/10"),
+    ipaddress.ip_network("fc00::/7"),
+)
 
 
-def target_address(url):
+def target_address(url: str) -> str:
+    cleaned = url.strip()
+    if len(cleaned) > 256:
+        raise ValueError("URL must be 256 characters or fewer")
+    parsed = urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("Use an http:// or https:// application URL")
+    if not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+        raise ValueError("Use a clean http:// or https:// URL without credentials")
+    host = parsed.hostname.lower()
+    if host in ("metadata.google.internal", "metadata"):
+        raise ValueError("Cloud metadata hosts are not permitted")
+    try:
+        ip = ipaddress.ip_address(host)
+        if any(ip in net for net in BLOCKED_NETWORKS):
+            raise ValueError("That IP range is not permitted")
+    except ValueError as exc:
+        if "not permitted" in str(exc):
+            raise
+    if parsed.port is not None and not (1 <= parsed.port <= 65535):
+        raise ValueError("Invalid port number")
+    return cleaned
+
+
+def is_lan_windows_probe(url: str) -> bool:
     parsed = urlsplit(url)
-    if (parsed.scheme != "http" or parsed.username or parsed.password or parsed.query
-            or parsed.fragment or parsed.port != 8787 or parsed.path != "/health"):
-        raise ValueError("Use http://<Windows IPv4 address>:8787/health")
-    address = ipaddress.IPv4Address(parsed.hostname or "")
-    if url != f"http://{address}:8787/health":
-        raise ValueError("Use a plain IPv4 health URL")
-    network = ipaddress.IPv4Network(os.environ.get("MONITOR_LAN_CIDR", ""))
-    if (not any(network.subnet_of(private) for private in PRIVATE_NETWORKS)
-            or address not in network or address in (network.network_address, network.broadcast_address)):
-        raise ValueError("Use a Windows laptop address on the configured private network")
-    return str(address)
+    if parsed.scheme != "http" or parsed.port != 8787 or parsed.path != "/health":
+        return False
+    cidr = os.environ.get("MONITOR_LAN_CIDR", "").strip()
+    if not cidr:
+        return False
+    try:
+        ip = ipaddress.IPv4Address(parsed.hostname or "")
+        net = ipaddress.IPv4Network(cidr, strict=False)
+        return ip in net
+    except ValueError:
+        return False
 
 
-def probe(url):
-    address = target_address(url)
-    connection = HTTPConnection(address, 8787, timeout=0.8)
+def probe(url: str) -> dict[str, float | int]:
+    cleaned = target_address(url)
+    parsed = urlsplit(cleaned)
+    probe_url = cleaned
+    headers = {"User-Agent": "Gitmas-Universal-Probe/1.0", "X-Gitmas-Health-Check": "1"}
+    if parsed.hostname in ("localhost", "127.0.0.1") and os.path.exists("/.dockerenv"):
+        netloc = f"host.docker.internal:{parsed.port}" if parsed.port else "host.docker.internal"
+        probe_url = urlunsplit((parsed.scheme, netloc, parsed.path or "/", parsed.query, ""))
+        headers["Host"] = parsed.netloc
+    request = Request(probe_url, headers=headers, method="GET")
     start = perf_counter()
     try:
-        connection.request("GET", "/health", headers={"X-Gitmas-Health-Check": "1"})
-        with connection.getresponse() as response:
+        with urlopen(request, timeout=3.0) as response:
             elapsed = (perf_counter() - start) * 1000
-            return {"app_up": int(200 <= response.status < 300), "app_http_ms": elapsed}
-    except (OSError, HTTPException):
+            return {
+                "app_up": int(200 <= response.status < 400),
+                "app_http_ms": round(elapsed, 2),
+            }
+    except HTTPError as error:
+        elapsed = (perf_counter() - start) * 1000
+        return {
+            "app_up": int(200 <= error.code < 400),
+            "app_http_ms": round(elapsed, 2),
+        }
+    except (URLError, OSError, TimeoutError):
         return {"app_up": 0}
-    finally:
-        connection.close()
