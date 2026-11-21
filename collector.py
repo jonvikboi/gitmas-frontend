@@ -387,19 +387,21 @@ def local_fixture():
 def panel():
     return """<!doctype html><html lang="en"><meta charset="utf-8">
     <title>Gitmas Local Egress Proof</title><style>
-    body{font:15px/1.5 system-ui,-apple-system,sans-serif;max-width:78rem;margin:2rem auto;padding:0 1.25rem;background:#0b1117;color:#e6edf3}
-    h1,h2{margin:0 0 .5rem;color:#fff} p.sub{color:#8b949e;margin-top:0}
-    .card{background:#121a23;border:1px solid #263241;border-radius:12px;padding:1.25rem;margin-bottom:1.25rem}
+    :root{color-scheme:only light}
+    body{font:15px/1.5 Inter,"Segoe UI",system-ui,-apple-system,sans-serif;max-width:78rem;margin:2rem auto;padding:0 1.25rem;background:radial-gradient(ellipse 65% 45% at 62% -5%,rgba(174,197,240,.22),transparent 62%),radial-gradient(ellipse 55% 40% at 96% 96%,rgba(43,67,121,.12),transparent 60%),linear-gradient(160deg,#f8f7f3 0%,#f8f7f3 50%,#f1eee8 100%);min-height:100vh;color:#17202e}
+    h1,h2{margin:0 0 .5rem;color:#17202e} p.sub{color:#505b69;margin-top:0}
+    .card{background:linear-gradient(165deg,rgba(255,255,255,.96) 0%,rgba(253,253,252,.96) 100%);border:1px solid #dde4ef;border-radius:12px;padding:1.25rem;margin-bottom:1.25rem;box-shadow:0 14px 32px -18px rgba(28,43,69,.18)}
     .row{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}
-    input,textarea{width:100%;box-sizing:border-box;background:#0b1117;color:#e6edf3;border:1px solid #304054;border-radius:8px;padding:.65rem .8rem;font:14px ui-monospace,Consolas,monospace}
-    button{background:#10b981;color:#052e1e;font-weight:700;border:0;border-radius:8px;padding:.6rem 1rem;cursor:pointer}
-    button.sec{background:#1f2b38;color:#e6edf3;border:1px solid #304054}
-    .pill{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:12px;font-weight:600;background:#1f2b38;color:#9ee6c7;margin-right:.35rem}
-    .pill.warn{background:#3b1d24;color:#fda4af}
+    input,textarea{width:100%;box-sizing:border-box;background:#f8faff;color:#17202e;border:1px solid #cbd6e6;border-radius:8px;padding:.65rem .8rem;font:14px ui-monospace,Consolas,monospace}
+    input:focus,textarea:focus{outline:none;border-color:#385693;box-shadow:0 0 0 3px rgba(56,86,147,.14)}
+    button{background:linear-gradient(180deg,#48659f 0%,#2b4379 100%);color:#ffffff;font-weight:700;border:0;border-radius:8px;padding:.6rem 1rem;cursor:pointer}
+    button.sec{background:#f8faff;color:#24344e;border:1px solid #cbd6e6}
+    .pill{display:inline-block;padding:.15rem .55rem;border-radius:999px;font-size:12px;font-weight:600;background:rgba(40,117,80,.13);color:#1f6342;border:1px solid rgba(40,117,80,.24);margin-right:.35rem}
+    .pill.warn{background:#fdecec;color:#9f2b2b;border:1px solid #f4c2c2}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
     @media(max-width:800px){.grid{grid-template-columns:1fr}}
-    pre{background:#0b1117;border:1px solid #263241;border-radius:8px;padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0 0;font-size:12.5px}
-    .muted{color:#8b949e;font-size:13px}
+    pre{background:#f8faff;color:#17202e;border:1px solid #dde4ef;border-radius:8px;padding:.9rem;white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0 0;font-size:12.5px}
+    .muted{color:#505b69;font-size:13px}
     </style>
     <h1>Gitmas Local Egress Proof Panel (Tier 1)</h1>
     <p class="sub">Verifies what stays inside the customer environment versus the exact approved metadata transmitted to SaaS.</p>
@@ -477,7 +479,7 @@ def panel():
         view.textContent = rows.map(r => [r.status, r.payload_id, r.sha256, r.body].join('\\n')).join('\\n\\n');
         if (rawRows.length) {
           sbs.innerHTML = rawRows.slice(0, 6).map(r => `
-            <div class="grid" style="margin-top:.85rem;padding-top:.85rem;border-top:1px solid #263241">
+            <div class="grid" style="margin-top:.85rem;padding-top:.85rem;border-top:1px solid #dde4ef">
               <div>
                 <div class="muted"><strong>Kept Strictly Local</strong> · ${esc(r.received_at)}</div>
                 <div style="margin:.3rem 0">${(r.secrets_found.length ? r.secrets_found : ['no secrets']).map(s => `<span class="pill warn">Blocked: ${esc(s)}</span>`).join('')}</div>
