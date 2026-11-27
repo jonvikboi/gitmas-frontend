@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm --prefix frontend install && npm --prefix frontend run build:embed && npm --prefix frontend run build:workspace && node scripts/build-vercel.mjs",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/landing", "destination": "/index.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/logout", "destination": "/api/logout" },
+    { "source": "/health", "destination": "/api/health" }
+  ]
+}
