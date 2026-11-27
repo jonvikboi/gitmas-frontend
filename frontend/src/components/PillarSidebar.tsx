@@ -1,4 +1,9 @@
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { PageId } from '../types/workspace';
 
 interface PillarSidebarProps {
@@ -12,6 +17,18 @@ interface PillarSidebarProps {
   onTrackGlow: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
+interface PointerState {
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  vx: number;
+  vy: number;
+  energy: number;
+  targetEnergy: number;
+  active: boolean;
+}
+
 const NAV_ITEMS: Array<{
   id: PageId;
   label: string;
@@ -23,6 +40,63 @@ const NAV_ITEMS: Array<{
   { id: 'sharing', label: 'Data governance', icon: 'sharing' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
+
+const SVG_WIDTH = 306;
+const SVG_HEIGHT = 1000;
+const WAVE_STEPS = 36;
+const INITIAL_EDGE =
+  'M 258 0 C 288 115, 296 245, 268 390 C 242 520, 234 630, 262 770 C 280 860, 288 935, 270 1000';
+const INITIAL_BODY = `M 0 0 L ${INITIAL_EDGE.slice(2)} L 0 1000 Z`;
+const INITIAL_BEVEL =
+  'M 249 0 C 279 115, 287 245, 259 390 C 233 520, 225 630, 253 770 C 271 860, 279 935, 261 1000';
+
+function buildSmoothEdge(pts: Array<{ x: number; y: number }>, xOffset = 0): string {
+  let d = `M ${(pts[0].x + xOffset).toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const px = pts[i].x + xOffset;
+    const midX = ((px + pts[i + 1].x + xOffset) * 0.5).toFixed(2);
+    const midY = ((pts[i].y + pts[i + 1].y) * 0.5).toFixed(2);
+    d += ` Q ${px.toFixed(2)} ${pts[i].y.toFixed(2)} ${midX} ${midY}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L ${(last.x + xOffset).toFixed(2)} ${last.y.toFixed(2)}`;
+  return d;
+}
+
+function sampleWavePoints(simTime: number, pointer: PointerState): Array<{ x: number; y: number }> {
+  const pts: Array<{ x: number; y: number }> = [];
+  const radius = 240;
+  const clampedVx = Math.max(-12, Math.min(12, pointer.vx));
+
+  for (let i = 0; i <= WAVE_STEPS; i++) {
+    const u = i / WAVE_STEPS;
+    const y = u * SVG_HEIGHT;
+
+    let x =
+      266 +
+      Math.sin(u * Math.PI * 2.7 - simTime * 0.0018) * 18 +
+      Math.sin(u * Math.PI * 1.4 + simTime * 0.0009) * 3.5;
+
+    // Subtle "gliding over grass" silk sway near the cursor, matching FluidSilkCanvas
+    if (pointer.energy > 0.004) {
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < radius) {
+        const proximity = 1 - dist / radius;
+        const influence = Math.pow(proximity, 2.2) * pointer.energy;
+        const dirX = dist > 0.001 ? dx / dist : 1;
+
+        const softWave = Math.sin(dist * 0.016 - simTime * 0.002) * 4.5 * influence;
+        const gentlePart = dirX * 9.5 * influence;
+        x += gentlePart + softWave + clampedVx * influence * 0.45;
+      }
+    }
+
+    pts.push({ x: Math.max(238, Math.min(300, x)), y });
+  }
+  return pts;
+}
 
 function NavIcon({ kind }: { kind: (typeof NAV_ITEMS)[number]['icon'] }) {
   switch (kind) {
@@ -78,12 +152,156 @@ export function PillarSidebar({
   onTeamAccess,
   onTrackGlow,
 }: PillarSidebarProps) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const bodyPathRef = useRef<SVGPathElement | null>(null);
+  const rimPathRef = useRef<SVGPathElement | null>(null);
+  const bevelPathRef = useRef<SVGPathElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const itemRefs = useRef<Partial<Record<PageId, HTMLAnchorElement | null>>>({});
+  const activePageRef = useRef<PageId>(activePage);
+  const pillInitializedRef = useRef(false);
+
+  activePageRef.current = activePage;
+
+  const syncPill = (page: PageId, animate: boolean) => {
+    const pill = pillRef.current;
+    const activeEl = itemRefs.current[page];
+    if (!pill || !activeEl) return;
+
+    if (!animate) {
+      pill.classList.remove('is-ready');
+    }
+
+    pill.style.width = `${activeEl.offsetWidth}px`;
+    pill.style.height = `${activeEl.offsetHeight}px`;
+    pill.style.transform = `translate3d(${activeEl.offsetLeft}px, ${activeEl.offsetTop}px, 0)`;
+
+    if (!animate) {
+      // Force layout before enabling spring transition so initial paint never slides in from (0, 0)
+      void pill.offsetWidth;
+      pill.classList.add('is-ready');
+      pillInitializedRef.current = true;
+    }
+  };
+
+  useLayoutEffect(() => {
+    syncPill(activePage, pillInitializedRef.current);
+  }, [activePage]);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    let prevW = nav.offsetWidth;
+    let prevH = nav.offsetHeight;
+    const observer = new ResizeObserver(() => {
+      if (nav.offsetWidth !== prevW || nav.offsetHeight !== prevH) {
+        prevW = nav.offsetWidth;
+        prevH = nav.offsetHeight;
+        syncPill(activePageRef.current, false);
+      }
+    });
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+    let lastTimestamp = 0;
+    let simTime = 0;
+
+    const pointer: PointerState = {
+      x: 266,
+      y: 500,
+      targetX: 266,
+      targetY: 500,
+      vx: 0,
+      vy: 0,
+      energy: 0,
+      targetEnergy: 0,
+      active: false,
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const nextX = ((event.clientX - rect.left) / rect.width) * SVG_WIDTH;
+      const nextY = ((event.clientY - rect.top) / rect.height) * SVG_HEIGHT;
+
+      const nearPillar =
+        nextX >= -20 && nextX <= SVG_WIDTH + 150 && nextY >= -40 && nextY <= SVG_HEIGHT + 40;
+
+      if (nearPillar) {
+        if (!pointer.active) {
+          pointer.x = nextX;
+          pointer.y = nextY;
+          pointer.active = true;
+        }
+        pointer.targetX = nextX;
+        pointer.targetY = nextY;
+        pointer.targetEnergy = 1;
+      } else {
+        pointer.targetEnergy = 0;
+        pointer.active = false;
+      }
+    };
+
+    const onPointerLeave = () => {
+      pointer.targetEnergy = 0;
+      pointer.active = false;
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('pointerleave', onPointerLeave, { passive: true });
+
+    const tick = (ts: number) => {
+      const dt = lastTimestamp ? Math.min(32, ts - lastTimestamp) : 16;
+      lastTimestamp = ts;
+
+      // Smoothly accumulate time without phase jumps on hover
+      simTime += dt * (1 + pointer.energy * 0.18);
+
+      // Ultra-smooth gliding pointer damping matching FluidSilkCanvas
+      const prevX = pointer.x;
+      const prevY = pointer.y;
+      pointer.x += (pointer.targetX - pointer.x) * 0.055;
+      pointer.y += (pointer.targetY - pointer.y) * 0.055;
+      pointer.vx = pointer.vx * 0.88 + (pointer.x - prevX) * 0.35;
+      pointer.vy = pointer.vy * 0.88 + (pointer.y - prevY) * 0.35;
+      pointer.energy +=
+        (pointer.targetEnergy - pointer.energy) *
+        (pointer.targetEnergy > pointer.energy ? 0.038 : 0.022);
+
+      const pts = sampleWavePoints(simTime, pointer);
+      const edgeD = buildSmoothEdge(pts, 0);
+      const bevelD = buildSmoothEdge(pts, -9);
+      const bodyD = `M 0 0 L ${edgeD.slice(2)} L 0 1000 Z`;
+
+      bodyPathRef.current?.setAttribute('d', bodyD);
+      rimPathRef.current?.setAttribute('d', edgeD);
+      bevelPathRef.current?.setAttribute('d', bevelD);
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerleave', onPointerLeave);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
   return (
     <aside className="gd-pillar" aria-label="Workspace navigation">
       {/* Sculpted Curved Architectural Pillar Silhouette */}
       <svg
+        ref={svgRef}
         className="gd-pillar-svg"
-        viewBox="0 0 280 1000"
+        viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
         preserveAspectRatio="none"
         aria-hidden="true"
       >
@@ -118,16 +336,18 @@ export function PillarSidebar({
 
         {/* Sculpted S-curve pillar body: swells softly at top capital, tapers smoothly through waist, flares at base */}
         <path
-          d="M 0 0 L 236 0 C 266 115, 274 245, 246 390 C 220 520, 212 630, 240 770 C 258 860, 266 935, 248 1000 L 0 1000 Z"
+          ref={bodyPathRef}
+          d={INITIAL_BODY}
           fill="url(#gd-pillar-fill)"
         />
         {/* Subtle vertical architectural fluting light bands */}
-        <rect x="28" y="0" width="44" height="1000" fill="url(#gd-pillar-flute)" />
-        <rect x="132" y="0" width="52" height="1000" fill="url(#gd-pillar-flute)" />
+        <rect x="34" y="0" width="44" height="1000" fill="url(#gd-pillar-flute)" />
+        <rect x="144" y="0" width="52" height="1000" fill="url(#gd-pillar-flute)" />
 
         {/* Luminous carved rim along the exact curved edge */}
         <path
-          d="M 236 0 C 266 115, 274 245, 246 390 C 220 520, 212 630, 240 770 C 258 860, 266 935, 248 1000"
+          ref={rimPathRef}
+          d={INITIAL_EDGE}
           fill="none"
           stroke="url(#gd-pillar-rim)"
           strokeWidth="2.4"
@@ -135,7 +355,8 @@ export function PillarSidebar({
         />
         {/* Crisp inner bevel line */}
         <path
-          d="M 227 0 C 257 115, 265 245, 237 390 C 211 520, 203 630, 231 770 C 249 860, 257 935, 239 1000"
+          ref={bevelPathRef}
+          d={INITIAL_BEVEL}
           fill="none"
           stroke="rgba(155, 176, 215,0.11)"
           strokeWidth="1"
@@ -165,7 +386,8 @@ export function PillarSidebar({
           </div>
         </div>
 
-        <nav className="gd-nav" aria-label="Workspace">
+        <nav ref={navRef} className="gd-nav" aria-label="Workspace">
+          <span ref={pillRef} className="gd-nav-pill" aria-hidden="true" />
           {NAV_ITEMS.map((item) => {
             const active = activePage === item.id;
             const badge =
@@ -177,6 +399,9 @@ export function PillarSidebar({
             return (
               <a
                 key={item.id}
+                ref={(el) => {
+                  itemRefs.current[item.id] = el;
+                }}
                 href={`#${item.id}`}
                 aria-current={active ? 'page' : undefined}
                 className={`gd-nav-link${active ? ' is-active' : ''}`}

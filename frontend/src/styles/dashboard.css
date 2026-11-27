@@ -69,7 +69,7 @@ body.workspace-shell {
 /* ── App Shell ───────────────────────────────────────────────────────────── */
 .gd-app {
   display: grid;
-  grid-template-columns: 274px minmax(0, 1fr);
+  grid-template-columns: 292px minmax(0, 1fr);
   min-height: 100dvh;
 }
 
@@ -78,17 +78,19 @@ body.workspace-shell {
   position: sticky;
   top: 0;
   height: 100dvh;
-  width: 274px;
+  width: 292px;
   z-index: 10;
   animation: gd-pillar-in 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .gd-pillar-svg {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: 0;
+  width: calc(100% + 14px);
   height: 100%;
   pointer-events: none;
+  overflow: visible;
   filter: drop-shadow(12px 0 28px rgba(28, 43, 69, 0.12));
 }
 
@@ -98,7 +100,7 @@ body.workspace-shell {
   height: 100%;
   display: flex;
   flex-direction: column;
-  padding: 1.55rem 3.1rem 1.35rem 1.25rem;
+  padding: 1.55rem 4.1rem 1.35rem 1.25rem;
   gap: 1.35rem;
 }
 
@@ -175,12 +177,39 @@ body.workspace-shell {
 }
 
 .gd-nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.32rem;
 }
 
+.gd-nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  background: linear-gradient(135deg, #385693, #2b4379);
+  border: 1px solid rgba(137, 166, 221, 0.38);
+  box-shadow:
+    0 8px 18px -6px rgba(43, 67, 121, 0.65),
+    inset 0 1px 0 rgba(176, 201, 255, 0.28);
+  opacity: 0;
+  will-change: transform, width, height;
+}
+
+.gd-nav-pill.is-ready {
+  opacity: 1;
+  transition:
+    transform 0.46s cubic-bezier(0.34, 1.38, 0.64, 1),
+    width 0.38s cubic-bezier(0.34, 1.32, 0.64, 1),
+    height 0.38s cubic-bezier(0.34, 1.32, 0.64, 1);
+}
+
 .gd-nav-link {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.72rem;
@@ -193,13 +222,13 @@ body.workspace-shell {
   border: 1px solid transparent;
   transition:
     background-color 0.2s ease,
-    color 0.2s ease,
+    color 0.22s ease,
     border-color 0.2s ease,
     box-shadow 0.22s ease,
     transform 0.18s ease;
 }
 
-.gd-nav-link:hover {
+.gd-nav-link:not(.is-active):hover {
   color: #2b4379;
   background: rgba(176, 201, 255, 0.08);
   transform: translateX(2px);
@@ -207,11 +236,6 @@ body.workspace-shell {
 
 .gd-nav-link.is-active {
   color: #ffffff;
-  background: linear-gradient(135deg, #385693, #2b4379);
-  border-color: rgba(137, 166, 221, 0.38);
-  box-shadow:
-    0 8px 18px -6px rgba(43, 67, 121, 0.65),
-    inset 0 1px 0 rgba(176, 201, 255, 0.28);
 }
 
 .gd-nav-icon {
