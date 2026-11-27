@@ -4,8 +4,14 @@
   "buildCommand": "npm --prefix frontend install && npm --prefix frontend run build:embed && npm --prefix frontend run build:workspace && node scripts/build-vercel.mjs",
   "outputDirectory": "dist",
   "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "cookie", "key": "gitmas_showcase_session" }],
+      "destination": "/dashboard.html"
+    },
+    { "source": "/", "destination": "/landing.html" },
     { "source": "/login", "destination": "/login.html" },
-    { "source": "/landing", "destination": "/index.html" },
+    { "source": "/landing", "destination": "/landing.html" },
     { "source": "/dashboard", "destination": "/dashboard.html" },
     { "source": "/logout", "destination": "/api/logout" },
     { "source": "/health", "destination": "/api/health" }

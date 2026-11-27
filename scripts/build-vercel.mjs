@@ -8,7 +8,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
 const files = [
-  ['landing.html', 'index.html'],
+  ['landing.html', 'landing.html'],
   ['login.html', 'login.html'],
   ['dashboard.html', 'dashboard.html'],
   ['login.js', 'login.js'],
